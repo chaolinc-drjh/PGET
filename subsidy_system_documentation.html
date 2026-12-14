@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>年度固定補助經費管理系統 — 系統說明文件（使用者簡要版 / 開發者技術版）</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-code: #0f172a;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-code: #e2e8f0;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0d9488;
+      --accent-soft: #f0fdfa;
+      --shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.7;
+    }
+
+    /* Top Control Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      font-family: inherit;
+    }
+
+    .segmented button.active {
+      background: var(--bg-card);
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .segmented button.active-tech {
+      background: var(--bg-card);
+      color: var(--accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .action-btn:hover {
+      background: var(--bg-subtle);
+      border-color: #cbd5e1;
+    }
+
+    .action-btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .action-btn.primary:hover {
+      background: var(--primary-hover);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1120px;
+      margin: 28px auto 64px;
+      padding: 0 20px;
+    }
+
+    .audience-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 18px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .audience-banner.brief {
+      background: var(--primary-soft);
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+    }
+
+    .audience-banner.tech {
+      background: var(--accent-soft);
+      color: #115e59;
+      border: 1px solid #99f6e4;
+    }
+
+    .doc-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 36px 44px;
+    }
+
+    @media (max-width: 768px) {
+      .doc-card {
+        padding: 24px 20px;
+      }
+    }
+
+    /* Rendered HTML Typography */
+    .markdown-body h1 {
+      font-size: 26px;
+      margin-top: 0;
+      padding-bottom: 14px;
+      border-bottom: 2px solid var(--border);
+      color: #0f172a;
+    }
+
+    .markdown-body h2 {
+      font-size: 20px;
+      margin-top: 32px;
+      margin-bottom: 12px;
+      padding-left: 12px;
+      border-left: 4px solid var(--primary);
+      color: #1e293b;
+    }
+
+    .doc-tech .markdown-body h2 {
+      border-left-color: var(--accent);
+    }
+
+    .markdown-body h3 {
+      font-size: 16.5px;
+      margin-top: 22px;
+      margin-bottom: 8px;
+      color: #334155;
+    }
+
+    .markdown-body h4 {
+      font-size: 15px;
+      margin-top: 18px;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+
+    .markdown-body p {
+      margin: 10px 0;
+      color: #334155;
+    }
+
+    .markdown-body ul, .markdown-body ol {
+      padding-left: 24px;
+      margin: 10px 0;
+      color: #334155;
+    }
+
+    .markdown-body li {
+      margin: 6px 0;
+    }
+
+    .markdown-body blockquote {
+      margin: 16px 0;
+      padding: 12px 18px;
+      background: #f8fafc;
+      border-left: 4px solid #64748b;
+      border-radius: 0 8px 8px 0;
+      color: #334155;
+    }
+
+    .markdown-body hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 26px 0;
+    }
+
+    .markdown-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 14px;
+      overflow-x: auto;
+      display: block;
+    }
+
+    @media (min-width: 768px) {
+      .markdown-body table {
+        display: table;
+      }
+    }
+
+    .markdown-body th {
+      background: var(--bg-subtle);
+      color: #0f172a;
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 14px;
+      border: 1px solid #cbd5e1;
+    }
+
+    .markdown-body td {
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      color: #334155;
+      vertical-align: top;
+    }
+
+    .markdown-body tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    .markdown-body code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      background: #f1f5f9;
+      color: #be123c;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .markdown-body pre {
+      background: var(--bg-code);
+      color: var(--text-code);
+      padding: 16px 20px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .markdown-body pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+
+    /* Raw Markdown Editor / Viewer Mode */
+    .raw-md-box {
+      display: none;
+    }
+
+    .raw-md-box.active {
+      display: block;
+    }
+
+    .markdown-body.hidden {
+      display: none;
+    }
+
+    .raw-textarea {
+      width: 100%;
+      min-height: 640px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13.5px;
+      line-height: 1.6;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 20px;
+      resize: vertical;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      z-index: 200;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media print {
+      .topbar, .audience-banner {
+        display: none !important;
+      }
+      .doc-card {
+        box-shadow: none;
+        border: none;
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">SYSTEM DOCS</span>
+        <span class="brand-title">年度固定補助經費管理系統</span>
+      </div>
+
+      <div class="controls">
+        <!-- 文件對象切換 -->
+        <div class="segmented" role="tablist" aria-label="說明書版本切換">
+          <button id="btn-doc-brief" class="active" onclick="switchDoc('brief')">📘 簡要說明書（使用者版）</button>
+          <button id="btn-doc-tech" onclick="switchDoc('tech')">🛠️ 詳細技術規格（開發者版）</button>
+        </div>
+
+        <!-- 檢視格式切換 -->
+        <div class="segmented" role="tablist" aria-label="檢視模式切換">
+          <button id="btn-mode-html" class="active" onclick="switchMode('html')">HTML 排版檢視</button>
+          <button id="btn-mode-md" onclick="switchMode('md')">Markdown 原始碼</button>
+        </div>
+
+        <!-- 實用操作按鈕 -->
+        <button class="action-btn" onclick="copyCurrentMarkdown()" title="複製目前文件之 Markdown 原始碼">📋 複製 MD</button>
+        <button class="action-btn primary" onclick="downloadCurrentMarkdown()" title="下載目前文件為 .md 檔案">⬇️ 下載 .md</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="audience-banner" class="audience-banner brief">
+      <span id="banner-text">👤 閱讀對象：行政業務承辦人、協辦共編同仁、主管與主計查核人員（聚焦操作流程與權限說明）</span>
+      <span id="mode-indicator">目前檢視：HTML 富文本模式</span>
+    </div>
+
+    <article id="doc-card" class="doc-card doc-brief">
+      <div id="html-view" class="markdown-body"></div>
+      <div id="md-view" class="raw-md-box">
+        <textarea id="raw-markdown-textarea" class="raw-textarea" readonly></textarea>
+      </div>
+    </article>
+  </main>
+
+  <div id="toast" class="toast">已複製到剪貼簿</div>
+
+  <script>
+    const DOCS = {
+      brief: "# 年度固定補助經費管理系統 — 使用者操作與功能簡要說明書\n\n## 1. 系統簡介\n**年度固定補助經費管理系統**是專為學校／機關行政與計畫承辦同仁打造的線上經費管理與核銷作業平台。您只需使用機關 Google 帳號登入，即可一站式完成**補助專案建立、請購單登記、明細附圖管理、餘額即時控管、多人協作分工**，並一鍵產出符合標準格式的**支出憑證黏存單、支出明細表與收支結報表**。\n\n---\n\n## 2. 核心功能一覽\n\n### 2.1 補助專案管理與即時經費看板\n* **自動餘額控管**：建立專案並輸入核定「補助經費」後，系統即時統計「已實支金額」與「剩餘可用餘額」，杜絕人工計算誤差與預算超支。\n* **智慧表單輸入**：\n  * **校長姓名自動帶入**：新增專案時自動預填最近一筆專案的校長姓名，省去重複輸入。\n  * **工作計畫模糊搜尋**：直接連結「會計科目」清單，輸入代碼或關鍵字（如 `130 維護`）即可快速篩選帶入，避免手誤。\n  * **核定函日期文號（選填）**：可隨時登錄或補登核定函文號，自動帶入結報表。\n* **專案狀態「開啟／結案」封存機制**：\n  * 計畫核銷完畢後，專案建立者可點擊「**結案**」鎖定專案（資訊卡片自動轉為暖琥珀色唯讀模式），防止誤改歷史帳目，且結案專案會自動排在下拉選單後方，不干擾日常作業。\n  * 已結案專案仍可隨時查閱明細、預覽附圖與補印三份報表；若有補登需求，建立者可點擊「**重新開啟**」恢復編輯。\n\n### 2.2 請購單與品項明細管理\n* **完整請購登記**：支援多品項明細輸入、品項拖拉調整順序、單據封存管理，以及手機／電腦上傳明細附圖並線上預覽。\n* **跨專案一鍵複製**：常態性採購品項無需重打，可直接將既有請購單複製到其他「開啟中」且具備編輯權限的專案。\n\n### 2.3 三大核銷報表一鍵合併產出\n點擊「剩餘可用餘額」卡片翻轉至背面，即可一鍵產生 Google 文件並直接開啟列印：\n1. **支出憑證黏存單**（文件 1）\n2. **支出明細表**（文件 2）\n3. **收支結報表**（文件 3）：自動依據「會計年度」或「學年度」換算標準計畫期程（如 `115年01月01日至115年12月31日止`）、自動代入核定文號與校長姓名，並精準計算核定金額、實支金額、結餘款與合計列。\n\n---\n\n## 3. 多人協作與三層權限說明\n系統透過您的機關 Google 帳號自動辨識身分，確保資料安全隔離，並提供三種協作角色：\n\n| 角色身分 | 權限範圍與可執行操作 |\n| :--- | :--- |\n| **專案建立者 (Owner)** | 擁有專案完整控制權：可編輯專案資訊、設定「共編者」與「可觀看名單」、切換專案「結案／重新開啟」、發起「所有權轉移」，並可新增、修改、刪除、封存該專案底下**所有**請購單。 |\n| **共編者 (Editor)** | 適合協辦同仁共同申購：可**新增請購單**（含複製單據進入本專案），並可修改、刪除、封存**自己建立的**請購單；對於他人建立的請購單僅可檢視與複製參考，無法誤改專案經費或結案狀態。 |\n| **可觀看者 (Viewer)** | 適合主管或主計人員查核：可隨時切換檢視專案餘額、展開所有請購單明細與附圖，並自行產出三份核銷報表，全過程唯讀不異動資料。 |\n\n> **安全交接機制**：若業務職務異動，專案建立者可發起「所有權轉移」，經新接任同仁雙向確認同意後即可安全移交專案，原建立者自動轉為可觀看者。\n\n---\n\n## 4. 快速上手三步驟\n1. **建立或切換專案**：使用機關帳號開啟網頁，點擊「新增專案」或從頂部下拉選單選擇您的補助專案。\n2. **登記請購單**：輸入請購日期、品項金額與上傳憑證附圖，系統即時扣減可用餘額。\n3. **產出核銷報表與結案**：翻轉餘額卡片一鍵產出黏存單、明細表或收支結報表；全案核銷完畢後點擊「結案」完成歸檔。\n",
+      tech: "# 年度固定補助經費管理系統 — 系統架構與資料模型技術規格書（開發人員版）\n\n## 1. 系統架構總覽（System Architecture）\n\n本系統採用 **Google Apps Script (GAS) + Clasp** 開發架構，以 Google Sheets 作為關聯式資料儲存層、Google Docs 作為報表合併列印引擎、Google Drive 作為檔案與附圖儲存空間，並透過 GAS Web App (`HtmlService`) 提供單頁式響應式前端介面。\n\n### 1.1 技術棧與執行環境\n* **後端執行環境**：Google Apps Script V8 Runtime (`Asia/Taipei`)\n* **開發與部署工具**：`@google/clasp` 本地版本控制與推送\n* **身分驗證與執行模式**：\n  * `webapp.executeAs`: `\"USER_ACCESSING\"`（以實際存取網頁之網域使用者身分執行）\n  * `webapp.access`: `\"DOMAIN\"`（限同機關網域帳號存取）\n  * 必要 OAuth Scopes (`src/appsscript.json`)：\n    * `https://www.googleapis.com/auth/spreadsheets`\n    * `https://www.googleapis.com/auth/documents`\n    * `https://www.googleapis.com/auth/drive`\n    * `https://www.googleapis.com/auth/script.container.ui`\n    * `https://www.googleapis.com/auth/userinfo.email`（供 `Session.getActiveUser().getEmail()` 擷取使用者帳號 ID）\n* **前端介面技術**：HTML5 + Tailwind CSS + Vanilla JavaScript（含 3D Flip Card 互動、自製置中模態對話框、Searchable Combobox 模糊搜尋元件、拖拉排序）。\n\n### 1.2 專案檔案結構與職責劃分\n\n| 檔案路徑 | 職責層級 | 核心功能說明 |\n| :--- | :--- | :--- |\n| `src/appsscript.json` | 專案組態 | 定義 V8 Runtime、時區、`USER_ACCESSING` 部署權限及 OAuth 2.0 Scopes。 |\n| `src/Config.gs` | 常數與組態層 | 集中管理試算表 ID、工作表名稱、各表標準表頭陣列 (`CONFIG.HEADERS.*`)、三份 Google Docs 範本 ID (`TEMPLATE_VOUCHER_ID`, `TEMPLATE_DETAIL_ID`, `TEMPLATE_STATEMENT_ID`)。 |\n| `src/Code.gs` | API 路由層 | 暴露 `doGet(e)` 與所有供前端 `google.script.run` 呼叫的 `api*` 公開進入點，統一處理例外攔截與標準 JSON 回應封裝。 |\n| `src/SheetService.gs` | 資料存取與權限守衛層 | 實作試算表 CRUD、自動安全插欄遷移（Schema Auto-Migration）、併發鎖定 (`LockService`)、三層 RBAC 權限驗證 (`owner` / `editor` / `viewer`)、所有權雙向轉移與跨專案單據複製。 |\n| `src/DocMergeService.gs` | 報表合併列印引擎 | 複製 Google Docs 範本、執行合併儲存格全域正則佔位符替換、年度制別與計畫期程換算、金額千分位格式化及動態更新「合計」列。 |\n| `src/Index.html` | 視圖結構層 | 定義主儀表板、雙欄專案資訊卡（開啟／結案動態變色）、3D 翻轉餘額卡片、緊湊雙欄專案彈窗（適配 1920×1080 @ 125%）及請購單管理介面。 |\n| `src/JavaScript.html` | 前端狀態與互動層 | 管理全域狀態快取、專案排序（未結案優先、已結案置底加 `🔒` 圖示）、會計科目多關鍵字模糊搜尋、單據層級 UI 權限渲染與非同步 API 呼叫。 |\n\n---\n\n## 2. 資料模型與工作表關聯性（Data Schema & Relationships）\n\n### 2.1 實體關聯圖（ER Relationship）\n\n```text\n[會計科目 (Account Subjects)]\n  └── 會計科目 (1) ──────< (N) [年度補助經費 (Projects)]\n                                  ├── 專案索引 (PK)\n                                  ├── 建立者 / 共編者 / 可觀看名單 / 待轉移對象 (User ID 關聯)\n                                  │\n                                  └── (1) ──────< (N) [請購單主檔 (Requisitions)]\n                                                        ├── 請購單編號 (PK)\n                                                        ├── 專案索引 (FK -> 年度補助經費.專案索引)\n                                                        ├── 單據建立者 (User ID)\n                                                        │\n                                                        └── (1) ──────< (N) [請購明細 / 附圖]\n```\n\n### 2.2 核心工作表欄位規格\n\n#### A. `年度補助經費` 工作表（Projects — 共 13 欄）\n系統具備表頭自動檢測與安全插欄遷移機制（`insertColumnAfter`），確保欄位擴充時舊資料不錯位：\n\n| 欄序 | 欄位名稱 | 資料型別 | 必填 | 說明與業務邏輯 |\n| :---: | :--- | :--- | :---: | :--- |\n| 1 | `專案索引` | String | 是 (PK) | 系統唯一識別碼（如 `PRJ-115-01`）。 |\n| 2 | `年度` | String/Number | 是 | 民國年度（如 `115`）。 |\n| 3 | `年度制別` | String | 是 | `'會計年度'` 或 `'學年度'`；影響執行期間與結報表期程計算。 |\n| 4 | `補助經費` | Number | 是 | 核定補助總預算金額。 |\n| 5 | `計畫簡稱` | String | 是 | 計畫名稱簡稱，用於下拉選單與報表標題。 |\n| 6 | `核定函日期文號` | String | 否 | 核定公文日期與字號，允許空值。 |\n| 7 | `校長` | String | 否 | 計畫主持人（校長）姓名；新增專案時前端自動帶入最後一筆非空值。 |\n| 8 | `工作計畫` | String | 是 | 關聯自 `會計科目` 工作表之 `會計科目` 欄位。 |\n| 9 | `建立者` | String | 是 | 專案建立者（Owner）之機關帳號前綴（去除 `@domain` 並小寫正規化）。 |\n| 10 | `共編者` | String | 否 | 逗號分隔之共編者（Editor）帳號前綴清單。 |\n| 11 | `可觀看名單` | String | 否 | 逗號分隔之唯讀觀看者（Viewer）帳號前綴清單。 |\n| 12 | `待轉移對象` | String | 否 | 所有權移交緩衝欄位；記錄待接收者帳號，雙方確認後更新 `建立者` 並清空。 |\n| 13 | `專案狀態` | String | 是 | `'開啟'`（預設，空值向下相容視為開啟）或 `'已結案'`（全專案唯讀鎖定）。 |\n\n#### B. `請購單主檔` 工作表（Requisitions）\n* **關鍵關聯欄位**：\n  * `專案索引`（Foreign Key）：關聯至 `年度補助經費.專案索引`。\n  * `請購日期`：請購日期字串。\n  * `單據建立者`（緊接於 `請購日期` 後方）：寫入建立該請購單時之 `getCurrentUserId()`；讀取舊資料若為空字串，自動回退（Fallback）繼承所屬專案之 `建立者` ID。\n\n#### C. `會計科目` 工作表（Account Subjects）\n* **欄位**：`會計科目`\n* **用途**：於 `getInitialData()` 載入時讀取並去重，提供前端「工作計畫」Combobox 進行多關鍵字交集模糊搜尋（空白分隔關鍵字，同時比對代碼與科目名稱）。\n\n---\n\n## 3. 核心業務邏輯與安全防呆設計\n\n### 3.1 三層 RBAC 權限與單據擁有權矩陣\n使用者身分識別透過 `Session.getActiveUser().getEmail().split('@')[0].toLowerCase()` 取得。權限判定依嚴格優先順序執行：**`owner` > `editor` > `viewer`**。\n\n| 操作行為 | 後端守衛函式 | `owner` | `editor` | `viewer` | `已結案` 專案 |\n| :--- | :--- | :---: | :---: | :---: | :---: |\n| 讀取專案、明細與匯出三份報表 | `assertProjectAccess` | ✅ | ✅ | ✅ | ✅ (允許查閱與補印) |\n| 編輯專案資訊 / 名單設定 | `assertProjectOwner` | ✅ | ❌ | ❌ | ❌ (全面鎖定) |\n| 切換專案 `結案 / 重新開啟` | `toggleProjectCloseStatus` | ✅ | ❌ | ❌ | ✅ (`owner` 可重新開啟) |\n| 發起 / 確認所有權轉移 | `assertProjectOwner` | ✅ | ❌ | ❌ | ❌ (禁止轉移) |\n| 新增請購單 / 複製請購單進入專案 | `assertProjectCanCreateReq` | ✅ | ✅ | ❌ | ❌ (禁止新增或複製進入) |\n| 編輯 / 刪除 / 封存 / 排序請購單 | `assertRequisitionEditable` | ✅ (全專案) | ⚠️ (僅限 `單據建立者 === currentUserId`) | ❌ | ❌ (全面鎖定) |\n\n### 3.2 專案生命週期與前端排序／UI 規格\n1. **清單排序與預設載入**：專案陣列依 `專案狀態 !== '已結案'` 優先排序，已結案專案統一置於後方並於下拉選單標註 `🔒` 圖示；系統初始化優先自動載入第一筆未結案專案。\n2. **第一顯示資料區塊（雙欄動態狀態卡）**：\n   * **左欄（垂直三段）**：專案編號 → 狀態徽章（`● 開啟中` / `🔒 已結案`） → 狀態切換按鈕（`結案` / `重新開啟`，僅 `owner` 可見）。\n   * **右欄（垂直三行對齊）**：\n     * 第 1 行：`工作計畫：{工作計畫}`\n     * 第 2 行：`核定文號：{核定函日期文號}`（固定顯示，空值時顯示「無（尚未填寫核定文號）」）\n     * 第 3 行：未結案時顯示 `執行期間：{年度制別}：{起始日} ~ {結束日}`；已結案時卡片背景切換為琥珀暖色系並替換顯示唯讀鎖定提示。\n3. **視窗高度適配**：新增／編輯專案彈窗採用 5 列緊湊雙欄網格（`grid-cols-1 md:grid-cols-2`），將總高度控制在 `≤ 660px`，確保在 `1920×1080`（125% 縮放）螢幕下無需捲動即可完整操作。\n\n### 3.3 文件合併列印引擎規格（`DocMergeService.gs`）\n三份範本各自對應獨立設定鍵值（無重複別名）：\n* `TEMPLATE_VOUCHER_ID`：文件 1（支出憑證黏存單）\n* `TEMPLATE_DETAIL_ID`：文件 2（支出明細表）\n* `TEMPLATE_STATEMENT_ID`：文件 3（收支結報表）\n\n#### 文件 3（收支結報表）特殊轉換規則：\n1. **年度制別簡稱**：當 `年度制別 === '會計年度'` 時，`{{年度制別}}` 轉換為 `'年度'`（使標題呈現如 `115年度國民中小學...`）；`'學年度'` 則維持原字串。\n2. **計畫期程換算（補零兩位數）**：\n   * `會計年度`（年度 $Y$）：`${Y}年01月01日至${Y}年12月31日止`\n   * `學年度`（年度 $Y$）：`${Y}年08月01日至${Y + 1}年07月31日止`\n3. **金額與合計列動態更新**：所有金額欄位以千分位格式化（`toLocaleString('zh-TW')`），替換 `{{補助經費}}`、`{{實際支出金額}}`、`{{核定補助經費 - 實支金額}}` 後，自動定位表格中第 1 欄為 `合計` 的資料列，同步覆寫第 2～6 欄（A、B、C、D、E 五欄金額）並保留原始儲存格對齊樣式。\n"
+    };
+
+    let currentDoc = 'brief';
+    let currentMode = 'html';
+
+    function render() {
+      const mdContent = DOCS[currentDoc];
+      const htmlView = document.getElementById('html-view');
+      const mdView = document.getElementById('md-view');
+      const rawTextarea = document.getElementById('raw-markdown-textarea');
+      const docCard = document.getElementById('doc-card');
+      const banner = document.getElementById('audience-banner');
+      const bannerText = document.getElementById('banner-text');
+      const modeIndicator = document.getElementById('mode-indicator');
+
+      // Update active buttons
+      document.getElementById('btn-doc-brief').className = currentDoc === 'brief' ? 'active' : '';
+      document.getElementById('btn-doc-tech').className = currentDoc === 'tech' ? 'active-tech' : '';
+      document.getElementById('btn-mode-html').className = currentMode === 'html' ? 'active' : '';
+      document.getElementById('btn-mode-md').className = currentMode === 'md' ? 'active' : '';
+
+      // Update theme & banner
+      if (currentDoc === 'brief') {
+        docCard.className = 'doc-card doc-brief';
+        banner.className = 'audience-banner brief';
+        bannerText.textContent = '👤 閱讀對象：行政業務承辦人、協辦共編同仁、主管與主計查核人員（聚焦操作流程與功能亮點）';
+      } else {
+        docCard.className = 'doc-card doc-tech';
+        banner.className = 'audience-banner tech';
+        bannerText.textContent = '💻 閱讀對象：系統架構師與 Google Apps Script 程式設計人員（涵蓋系統分層、ER 資料關聯與 RBAC 守衛規格）';
+      }
+
+      rawTextarea.value = mdContent;
+
+      if (currentMode === 'html') {
+        if (window.marked) {
+          htmlView.innerHTML = marked.parse(mdContent);
+        } else {
+          htmlView.innerHTML = '<pre>' + mdContent.replace(/</g, '&lt;') + '</pre>';
+        }
+        htmlView.classList.remove('hidden');
+        mdView.classList.remove('active');
+        modeIndicator.textContent = '目前檢視：HTML 富文本模式';
+      } else {
+        htmlView.classList.add('hidden');
+        mdView.classList.add('active');
+        modeIndicator.textContent = '目前檢視：Markdown 原始碼模式';
+      }
+    }
+
+    function switchDoc(docKey) {
+      currentDoc = docKey;
+      render();
+    }
+
+    function switchMode(modeKey) {
+      currentMode = modeKey;
+      render();
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    function copyCurrentMarkdown() {
+      const text = DOCS[currentDoc];
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('已複製目前文件的 Markdown 內容！');
+      }).catch(() => {
+        const textarea = document.getElementById('raw-markdown-textarea');
+        switchMode('md');
+        textarea.select();
+        document.execCommand('copy');
+        showToast('已選取並複製 Markdown 內容！');
+      });
+    }
+
+    function downloadCurrentMarkdown() {
+      const text = DOCS[currentDoc];
+      const fileName = currentDoc === 'brief'
+        ? '年度固定補助經費管理系統_使用者簡要說明書.md'
+        : '年度固定補助經費管理系統_開發者技術規格書.md';
+      const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已下載：' + fileName);
+    }
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>

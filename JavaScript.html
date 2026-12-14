@@ -1,0 +1,2347 @@
+<script>
+(function () {
+  'use strict';
+
+  const MAX_ITEMS_PER_REQUISITION = 7;
+  const PROPERTY_THRESHOLD = 3000;
+
+  const state = {
+    currentUserId: '',
+    defaultPrincipal: '',
+    accountSubjects: [],
+    projects: [],
+    pendingTransfers: [],
+    activeProjectId: '',
+    dashboard: null,
+    editingReqId: null,
+    duplicatingReq: null
+  };
+
+  function isCurrentProjectOwner() {
+    return !!(state.dashboard && state.dashboard.projectId && state.dashboard.userRole === 'owner');
+  }
+
+  function isCurrentProjectEditor() {
+    return !!(state.dashboard && state.dashboard.projectId && state.dashboard.userRole === 'editor');
+  }
+
+  function isCurrentProjectViewer() {
+    return !!(state.dashboard && state.dashboard.projectId && state.dashboard.userRole === 'viewer');
+  }
+
+  function isCurrentProjectClosed() {
+    return !!(state.dashboard && state.dashboard.projectId && state.dashboard.projectStatus === '已結案');
+  }
+
+  function isCurrentProjectReadOnly() {
+    return !isCurrentProjectOwner() || isCurrentProjectClosed();
+  }
+
+  // ==================== 工具函式 ====================
+
+  function formatNT(val) {
+    const num = Math.round(Number(val) || 0);
+    return 'NT$ ' + num.toLocaleString('zh-TW');
+  }
+
+  function escapeHtml(str) {
+    return String(str === null || str === undefined ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatRocDatePreview(dateStr) {
+    const m = String(dateStr || '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (!m) return '';
+    return '民國 ' + (parseInt(m[1], 10) - 1911) + '年' + parseInt(m[2], 10) + '月' + parseInt(m[3], 10) + '日';
+  }
+
+  function updateRocDatePreview(inputId, previewId, warningId) {
+    const input = document.getElementById(inputId);
+    const preview = document.getElementById(previewId);
+    if (input && preview) {
+      preview.textContent = formatRocDatePreview(input.value);
+    }
+    if (warningId && input) {
+      const warnEl = document.getElementById(warningId);
+      const val = input.value;
+      const d = state.dashboard;
+      if (warnEl && d && d.startDate && d.endDate && val && (val < d.startDate || val > d.endDate)) {
+        warnEl.textContent = '提醒：此日期超出「' + (d.periodLabel || d.year) + '」執行區間';
+        warnEl.classList.remove('hidden');
+      } else if (warnEl) {
+        warnEl.classList.add('hidden');
+      }
+    }
+  }
+
+  function todayStr() {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return yyyy + '-' + mm + '-' + dd;
+  }
+
+  function showToast(message, type) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    const isError = type === 'error';
+    const isInfo = type === 'info';
+
+    const bgClass = isError
+      ? 'bg-rose-600 text-white'
+      : (isInfo ? 'bg-slate-800 text-white' : 'bg-emerald-600 text-white');
+
+    toast.className = 'pointer-events-auto rounded-lg px-4 py-3 text-sm font-medium shadow-lg flex items-start justify-between gap-3 transition-all ' + bgClass;
+    toast.innerHTML = '<span>' + escapeHtml(message) + '</span>' +
+      '<button type="button" class="text-white/80 hover:text-white font-bold leading-none">&times;</button>';
+
+    toast.querySelector('button').addEventListener('click', function () {
+      toast.remove();
+    });
+
+    container.appendChild(toast);
+    setTimeout(function () {
+      if (toast.parentNode) {
+        toast.remove();
+      }
+    }, isError ? 6000 : 3500);
+  }
+
+  function setButtonLoading(btn, isLoading, loadingText) {
+    if (!btn) return;
+    if (isLoading) {
+      if (!btn.dataset.origHtml) {
+        btn.dataset.origHtml = btn.innerHTML;
+      }
+      btn.disabled = true;
+      const isIconOnly = btn.classList.contains('w-8') || btn.classList.contains('w-9');
+      const isDarkText = btn.classList.contains('text-slate-700') || btn.classList.contains('text-amber-700') || btn.classList.contains('text-sky-700') || btn.classList.contains('text-rose-700');
+      const spinnerCls = isDarkText ? 'spinner spinner-dark' : 'spinner';
+      btn.innerHTML = isIconOnly
+        ? '<span class="' + spinnerCls + '"></span>'
+        : '<span class="' + spinnerCls + '"></span><span>' + escapeHtml(loadingText || '處理中...') + '</span>';
+    } else {
+      btn.disabled = false;
+      if (btn.dataset.origHtml) {
+        btn.innerHTML = btn.dataset.origHtml;
+      }
+    }
+  }
+
+  function callServer(fnName, args, onSuccess, onFinally) {
+    const runner = google.script.run
+      .withSuccessHandler(function (res) {
+        if (onFinally) onFinally();
+        if (res && res.success) {
+          if (onSuccess) onSuccess(res.data, res.message);
+        } else {
+          showToast((res && res.message) || '操作失敗，請稍後再試。', 'error');
+        }
+      })
+      .withFailureHandler(function (err) {
+        if (onFinally) onFinally();
+        showToast('系統錯誤：' + (err && err.message ? err.message : String(err)), 'error');
+      });
+
+    runner[fnName].apply(runner, args || []);
+  }
+
+  function openModal(id) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+  }
+
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+  }
+
+  // ==================== 自製視窗正中央警告 / 確認對話框 ====================
+
+  function showCustomDialog(options) {
+    return new Promise(function (resolve) {
+      const modal = document.getElementById('custom-dialog-modal');
+      const card = document.getElementById('customDialogCard');
+      const iconWrap = document.getElementById('customDialogIconWrap');
+      const titleEl = document.getElementById('customDialogTitle');
+      const msgEl = document.getElementById('customDialogMessage');
+      const cancelBtn = document.getElementById('customDialogCancelBtn');
+      const confirmBtn = document.getElementById('customDialogConfirmBtn');
+
+      const mode = options.mode || 'alert';
+      const type = options.type || (options.isDanger ? 'error' : 'info');
+      const iconStyles = {
+        info: { icon: 'ℹ️', wrap: 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300' },
+        success: { icon: '✅', wrap: 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300' },
+        warning: { icon: '⚠️', wrap: 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300' },
+        error: { icon: '❗', wrap: 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300' }
+      };
+      const st = iconStyles[type] || iconStyles.info;
+      iconWrap.textContent = st.icon;
+      iconWrap.className = 'w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-lg ' + st.wrap;
+
+      titleEl.textContent = options.title || (mode === 'confirm' ? '請確認操作' : '系統提示');
+      msgEl.textContent = options.message || '';
+
+      confirmBtn.textContent = options.confirmText || '確定';
+      cancelBtn.textContent = options.cancelText || '取消';
+      confirmBtn.className = options.isDanger
+        ? 'rounded-lg bg-rose-600 px-5 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition'
+        : 'rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition';
+
+      if (mode === 'confirm') {
+        cancelBtn.classList.remove('hidden');
+      } else {
+        cancelBtn.classList.add('hidden');
+      }
+
+      function cleanup(result) {
+        document.removeEventListener('keydown', onKeyDown);
+        confirmBtn.removeEventListener('click', onConfirm);
+        cancelBtn.removeEventListener('click', onCancel);
+        modal.removeEventListener('click', onBackdrop);
+        card.classList.add('scale-95', 'opacity-0');
+        card.classList.remove('scale-100', 'opacity-100');
+        setTimeout(function () {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          resolve(result);
+        }, 120);
+      }
+
+      function onConfirm() { cleanup(true); }
+      function onCancel() { cleanup(false); }
+      function onBackdrop(e) {
+        if (e.target === modal) cleanup(mode === 'confirm' ? false : true);
+      }
+      function onKeyDown(e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          cleanup(mode === 'confirm' ? false : true);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          cleanup(true);
+        }
+      }
+
+      confirmBtn.addEventListener('click', onConfirm);
+      cancelBtn.addEventListener('click', onCancel);
+      modal.addEventListener('click', onBackdrop);
+      document.addEventListener('keydown', onKeyDown);
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      requestAnimationFrame(function () {
+        card.classList.remove('scale-95', 'opacity-0');
+        card.classList.add('scale-100', 'opacity-100');
+      });
+    });
+  }
+
+  function showAlertModal(message, title, type) {
+    return showCustomDialog({
+      mode: 'alert',
+      message: message,
+      title: title || '系統提示',
+      type: type || 'info'
+    });
+  }
+
+  function showConfirmModal(message, title, confirmText, isDanger) {
+    return showCustomDialog({
+      mode: 'confirm',
+      message: message,
+      title: title || '請確認操作',
+      confirmText: confirmText || '確定',
+      isDanger: !!isDanger,
+      type: isDanger ? 'error' : 'warning'
+    });
+  }
+
+  // ==================== 品項圖檔壓縮、預覽與上傳彈窗 ====================
+
+  const imageModalState = {
+    context: null,
+    stagedFile: null
+  };
+
+  function extractDriveFileId(url) {
+    const str = String(url || '').trim();
+    if (!str) return '';
+    const dMatch = str.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (dMatch) return dMatch[1];
+    const idMatch = str.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (idMatch) return idMatch[1];
+    return '';
+  }
+
+  function getPreviewImageUrl(url) {
+    const str = String(url || '').trim();
+    if (!str) return '';
+    if (str.indexOf('data:') === 0) return str;
+    const fid = extractDriveFileId(str);
+    return fid ? ('https://drive.google.com/thumbnail?id=' + fid + '&sz=w1000') : str;
+  }
+
+  function compressImageFile(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onerror = function () { reject(new Error('無法讀取圖片檔案')); };
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onerror = function () { reject(new Error('圖片格式不支援')); };
+        img.onload = function () {
+          const maxDim = 1600;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const mimeType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+          const dataUrl = canvas.toDataURL(mimeType, 0.85);
+          resolve({
+            fileName: file.name || 'item.jpg',
+            mimeType: mimeType,
+            base64Data: dataUrl,
+            previewDataUrl: dataUrl
+          });
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderImageModalPreview(previewSrc, originalUrl) {
+    const imgEl = document.getElementById('imagePreviewImg');
+    const emptyEl = document.getElementById('imageEmptyState');
+    const linkRow = document.getElementById('imageLinkRow');
+    const openLink = document.getElementById('imageOpenOriginalLink');
+
+    if (previewSrc) {
+      imgEl.src = previewSrc;
+      imgEl.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+    } else {
+      imgEl.src = '';
+      imgEl.classList.add('hidden');
+      emptyEl.classList.remove('hidden');
+    }
+
+    if (originalUrl && originalUrl.indexOf('data:') !== 0) {
+      openLink.href = originalUrl;
+      linkRow.classList.remove('hidden');
+    } else {
+      openLink.href = '#';
+      linkRow.classList.add('hidden');
+    }
+  }
+
+  function openImageModal(ctx) {
+    imageModalState.context = ctx;
+    imageModalState.stagedFile = null;
+
+    document.getElementById('imageModalItemName').textContent = ctx.itemName || '未命名品項';
+    document.getElementById('imageModalReqInfo').textContent = ctx.requisitionId
+      ? ('所屬請購單：' + ctx.requisitionId + (ctx.isReadOnly ? (ctx.isArchived ? '（已封存鎖定 · 僅供檢視）' : '（唯讀 · 僅供檢視）') : ''))
+      : '新建請購單（暫存圖檔，送出請購單後將自動上傳歸檔）';
+
+    const fileInput = document.getElementById('imageFileInput');
+    fileInput.value = '';
+    const confirmBtn = document.getElementById('btnConfirmUploadImage');
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = ctx.mode === 'create' ? '確認暫存圖檔' : '確認上傳至請購單資料夾';
+
+    const uploadSection = document.getElementById('imageUploadSection');
+    uploadSection.classList.toggle('hidden', !!ctx.isReadOnly);
+
+    const initialSrc = (ctx.pendingImage && ctx.pendingImage.previewDataUrl) || getPreviewImageUrl(ctx.imageUrl);
+    renderImageModalPreview(initialSrc, ctx.imageUrl || '');
+    openModal('imageModal');
+  }
+
+  function updateRowImageButtonUI(tr) {
+    const btn = tr.querySelector('[data-action="item-image"]');
+    const tooltip = btn ? btn.querySelector('.img-tooltip') : null;
+    if (!btn) return;
+    const hasImg = !!(tr._imageUrl || tr._pendingImage);
+    btn.className = 'group relative w-7 h-7 inline-flex items-center justify-center rounded border transition ' + (
+      hasImg
+        ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
+        : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+    );
+    const label = hasImg ? '檢視 / 更換品項圖檔' : '上傳品項圖檔';
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    if (tooltip) tooltip.textContent = label;
+  }
+
+  // ==================== 動態明細列建構與試算 ====================
+
+  function hasValidNumber(val) {
+    if (val === null || val === undefined) return false;
+    const str = String(val).trim();
+    return str !== '' && !isNaN(Number(str));
+  }
+
+  function computeRowSubtotal(tr) {
+    const qty = Number(tr.querySelector('[data-field="quantity"]').value) || 0;
+    const est = Number(tr.querySelector('[data-field="estimate"]').value) || 0;
+    const actRaw = tr.querySelector('[data-field="actual"]').value.trim();
+    const hasAct = hasValidNumber(actRaw);
+    const act = hasAct ? Number(actRaw) : 0;
+    const effectiveUnit = hasAct ? act : est;
+    return {
+      estSub: est * qty,
+      actSub: hasAct ? act * qty : 0,
+      effSub: effectiveUnit * qty,
+      isProperty: effectiveUnit > PROPERTY_THRESHOLD
+    };
+  }
+
+  function renderUnitOptions(units) {
+    const datalist = document.getElementById('unit-options');
+    if (!datalist || !Array.isArray(units)) return;
+    datalist.innerHTML = '';
+    units.forEach(function (u) {
+      const opt = document.createElement('option');
+      opt.value = u;
+      datalist.appendChild(opt);
+    });
+  }
+
+  function updateRowSubtotalDisplay(tr) {
+    const sub = computeRowSubtotal(tr);
+    const el = tr.querySelector('[data-field="subtotal"]');
+    if (el) {
+      const colorClass = sub.effSub < 0 ? 'text-rose-600' : 'text-indigo-700';
+      const propBadge = sub.isProperty
+        ? '<div><span class="inline-block rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700">需財產登記</span></div>'
+        : '';
+      el.className = 'text-right font-semibold whitespace-nowrap ' + colorClass;
+      el.innerHTML = '<div>' + escapeHtml(formatNT(sub.effSub)) + '</div>' + propBadge;
+    }
+  }
+
+  function updateItemLimitUI(tbodyId, btnId, countElId, hintElId) {
+    const count = document.getElementById(tbodyId).querySelectorAll('tr').length;
+    const countEl = document.getElementById(countElId);
+    const btn = document.getElementById(btnId);
+    const hint = document.getElementById(hintElId);
+    if (countEl) countEl.textContent = count;
+    const reachedCap = count >= MAX_ITEMS_PER_REQUISITION;
+    if (btn) btn.disabled = reachedCap;
+    if (hint) hint.classList.toggle('hidden', !reachedCap);
+  }
+
+  function updateCreateLimitUI() {
+    updateItemLimitUI('createItemsBody', 'btnAddCreateItem', 'createItemCountLabel', 'createItemLimitHint');
+  }
+
+  function updateEditLimitUI() {
+    updateItemLimitUI('editItemsBody', 'btnAddEditItem', 'editItemCountLabel', 'editItemLimitHint');
+  }
+
+  function syncThemeToggleUI() {
+    const isDark = document.documentElement.classList.contains('dark');
+    const btn = document.getElementById('btnThemeToggle');
+    const icon = document.getElementById('themeToggleIcon');
+    const tooltip = document.getElementById('themeToggleTooltip');
+    const label = isDark ? '切換為淺色模式' : '切換為深色模式';
+    if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+    if (btn) btn.title = label;
+    if (tooltip) tooltip.textContent = label;
+  }
+
+  function enableTableRowDragAndDrop(tbody, options) {
+    if (!tbody || tbody.dataset.dndBound === '1') return;
+    tbody.dataset.dndBound = '1';
+
+    let draggedRow = null;
+    let prevRowsSnapshot = [];
+
+    function clearDropIndicators() {
+      tbody.querySelectorAll('tr').forEach(function (r) {
+        r.classList.remove('border-t-2', 'border-b-2', 'border-blue-500');
+      });
+    }
+
+    tbody.addEventListener('mousedown', function (e) {
+      const handle = e.target.closest('[data-role="drag-handle"]');
+      if (!handle) return;
+      const tr = handle.closest('tr');
+      if (!tr || handle.classList.contains('hidden')) return;
+      tr.draggable = true;
+      tr.dataset.allowDrag = '1';
+    });
+
+    document.addEventListener('mouseup', function () {
+      tbody.querySelectorAll('tr[data-allow-drag="1"]').forEach(function (tr) {
+        if (!draggedRow) {
+          tr.draggable = false;
+          tr.dataset.allowDrag = '0';
+        }
+      });
+    });
+
+    tbody.addEventListener('dragstart', function (e) {
+      const tr = e.target.closest('tr');
+      if (!tr || tr.dataset.allowDrag !== '1') {
+        e.preventDefault();
+        return;
+      }
+      draggedRow = tr;
+      prevRowsSnapshot = Array.from(tbody.querySelectorAll('tr'));
+      tr.classList.add('opacity-50');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', '');
+      }
+    });
+
+    tbody.addEventListener('dragover', function (e) {
+      if (!draggedRow) return;
+      const targetRow = e.target.closest('tr');
+      if (!targetRow || targetRow.parentNode !== tbody || targetRow === draggedRow) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+
+      clearDropIndicators();
+      const rect = targetRow.getBoundingClientRect();
+      const insertAfter = (e.clientY - rect.top) > (rect.height / 2);
+      targetRow.classList.add(insertAfter ? 'border-b-2' : 'border-t-2', 'border-blue-500');
+    });
+
+    tbody.addEventListener('drop', function (e) {
+      if (!draggedRow) return;
+      const targetRow = e.target.closest('tr');
+      if (!targetRow || targetRow.parentNode !== tbody || targetRow === draggedRow) {
+        clearDropIndicators();
+        return;
+      }
+      e.preventDefault();
+      const rect = targetRow.getBoundingClientRect();
+      const insertAfter = (e.clientY - rect.top) > (rect.height / 2);
+      clearDropIndicators();
+
+      if (insertAfter) {
+        tbody.insertBefore(draggedRow, targetRow.nextSibling);
+      } else {
+        tbody.insertBefore(draggedRow, targetRow);
+      }
+
+      const newRows = Array.from(tbody.querySelectorAll('tr'));
+      const changed = newRows.some(function (r, idx) { return r !== prevRowsSnapshot[idx]; });
+      if (changed && options && typeof options.onReorder === 'function') {
+        options.onReorder(newRows, prevRowsSnapshot);
+      }
+    });
+
+    tbody.addEventListener('dragend', function () {
+      clearDropIndicators();
+      if (draggedRow) {
+        draggedRow.classList.remove('opacity-50');
+        draggedRow.draggable = false;
+        draggedRow.dataset.allowDrag = '0';
+      }
+      draggedRow = null;
+      prevRowsSnapshot = [];
+    });
+  }
+
+  function createItemRowElement(itemData, tbodyId, onRecalc, onCountChange) {
+    const data = itemData || {};
+    const actualValue = hasValidNumber(data.actual) ? data.actual : '';
+    const tr = document.createElement('tr');
+    tr.className = 'odd:bg-white even:bg-slate-100/90 dark:odd:bg-slate-900 dark:even:bg-slate-800/80 hover:bg-indigo-50/40 dark:hover:bg-slate-700/60 align-top transition-colors';
+    tr.innerHTML =
+      '<td class="px-1.5 py-2.5 text-center align-middle">' +
+        '<span data-role="drag-handle" title="按住拖拉調整順序" class="inline-flex items-center justify-center w-6 h-8 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-grab active:cursor-grabbing select-none">⋮⋮</span>' +
+      '</td>' +
+      '<td class="px-2.5 py-2.5">' +
+        '<div class="space-y-1.5">' +
+          '<input type="text" data-field="name" required placeholder="品項名稱 *" value="' + escapeHtml(data.name || '') + '" class="w-full rounded border border-slate-300 px-2.5 py-1.5 text-sm font-medium focus:border-indigo-500 focus:outline-none" />' +
+          '<input type="text" data-field="spec" placeholder="詳細規格 / 型號" value="' + escapeHtml(data.spec || '') + '" class="w-full rounded border border-slate-200 bg-slate-50/60 px-2.5 py-1 text-xs text-slate-700 focus:border-indigo-500 focus:bg-white focus:outline-none" />' +
+        '</div>' +
+      '</td>' +
+      '<td class="px-2 py-2.5">' +
+        '<div class="space-y-1.5">' +
+          '<input type="number" data-field="quantity" min="0" step="any" value="' + escapeHtml(data.quantity || 1) + '" placeholder="數量" class="w-full text-right rounded border border-slate-300 px-2 py-1.5 text-sm focus:border-indigo-500 focus:outline-none" />' +
+          '<input type="text" data-field="unit" list="unit-options" placeholder="單位(選/填)" value="' + escapeHtml(data.unit || '') + '" class="w-full rounded border border-slate-300 px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none" />' +
+        '</div>' +
+      '</td>' +
+      '<td class="px-2 py-2.5">' +
+        '<div class="space-y-1.5">' +
+          '<div class="flex items-center gap-1">' +
+            '<span class="inline-flex items-center justify-center rounded bg-amber-100 px-1.5 py-1 text-[10px] font-bold text-amber-800 shrink-0">估</span>' +
+            '<input type="number" data-field="estimate" step="any" value="' + escapeHtml(data.estimate !== undefined ? data.estimate : '') + '" placeholder="估價單價" class="w-full text-right rounded border border-slate-300 px-2 py-1 text-sm focus:border-indigo-500 focus:outline-none" />' +
+          '</div>' +
+          '<div class="flex items-center gap-1">' +
+            '<span class="inline-flex items-center justify-center rounded bg-emerald-100 px-1.5 py-1 text-[10px] font-bold text-emerald-800 shrink-0">詢</span>' +
+            '<input type="number" data-field="actual" step="any" value="' + escapeHtml(actualValue) + '" placeholder="詢價單價" class="w-full text-right rounded border border-slate-300 px-2 py-1 text-sm focus:border-indigo-500 focus:outline-none" />' +
+          '</div>' +
+        '</div>' +
+      '</td>' +
+      '<td class="px-2.5 py-2.5">' +
+        '<div class="space-y-1.5">' +
+          '<input type="text" data-field="note" placeholder="請購單備註（會印出於正式報表）" value="' + escapeHtml(data.note || '') + '" class="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none" />' +
+          '<input type="text" data-field="internalNote" placeholder="內部註解（僅供承辦人自己查看，不印出）" value="' + escapeHtml(data.internalNote || '') + '" class="w-full rounded border border-amber-200 bg-amber-50/50 px-2.5 py-1 text-xs text-amber-900 focus:border-amber-500 focus:bg-amber-50 focus:outline-none" />' +
+        '</div>' +
+      '</td>' +
+      '<td class="px-2.5 py-2.5 text-right">' +
+        '<div class="flex flex-col items-end justify-between gap-2">' +
+          '<div data-field="subtotal" class="text-right font-semibold text-indigo-700 whitespace-nowrap">NT$ 0</div>' +
+          '<div class="flex items-center gap-1.5">' +
+            '<button type="button" data-action="item-image" title="上傳品項圖檔" aria-label="上傳品項圖檔" class="group relative w-7 h-7 inline-flex items-center justify-center rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 transition">' +
+              '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>' +
+              '<span class="img-tooltip pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-full mb-1.5 right-0 whitespace-nowrap rounded bg-slate-800 dark:bg-slate-700 px-2 py-1 text-[11px] font-medium text-white shadow z-50">上傳品項圖檔</span>' +
+            '</button>' +
+            '<button type="button" class="btn-remove-row text-xs font-semibold text-rose-600 hover:text-rose-800 px-2 py-1 rounded border border-rose-200 hover:bg-rose-50 transition">刪除</button>' +
+          '</div>' +
+        '</div>' +
+      '</td>';
+
+    tr._imageUrl = data.imageUrl || '';
+    tr._pendingImage = null;
+    updateRowSubtotalDisplay(tr);
+    updateRowImageButtonUI(tr);
+
+    tr.querySelector('[data-action="item-image"]').addEventListener('click', function () {
+      const tbody = document.getElementById(tbodyId);
+      const rowIdx = Array.prototype.indexOf.call(tbody.querySelectorAll('tr'), tr);
+      const itemName = tr.querySelector('[data-field="name"]').value.trim() || ('第 ' + (rowIdx + 1) + ' 項');
+      const isEditMode = tbodyId === 'editItemsBody';
+      const currentReq = isEditMode && state.dashboard && state.dashboard.requisitions
+        ? state.dashboard.requisitions.find(function (r) { return r.requisitionId === state.editingReqId; })
+        : null;
+      openImageModal({
+        mode: isEditMode ? 'edit' : 'create',
+        tr: tr,
+        requisitionId: isEditMode ? state.editingReqId : '',
+        itemIndex: rowIdx,
+        itemName: itemName,
+        imageUrl: tr._imageUrl,
+        pendingImage: tr._pendingImage,
+        isReadOnly: currentReq ? !!currentReq.isArchived : false
+      });
+    });
+
+    tr.querySelector('.btn-remove-row').addEventListener('click', function () {
+      const tbody = document.getElementById(tbodyId);
+      if (tbody.querySelectorAll('tr').length <= 1) {
+        showToast('請購單至少須保留一筆採購明細。', 'error');
+        return;
+      }
+      tr.remove();
+      onRecalc();
+      if (onCountChange) onCountChange();
+    });
+
+    ['quantity', 'estimate', 'actual'].forEach(function (field) {
+      tr.querySelector('[data-field="' + field + '"]').addEventListener('input', function () {
+        updateRowSubtotalDisplay(tr);
+        onRecalc();
+      });
+    });
+
+    return tr;
+  }
+
+  function collectItemsFromTbody(tbodyId) {
+    const rows = document.getElementById(tbodyId).querySelectorAll('tr');
+    const items = [];
+    rows.forEach(function (tr) {
+      const actRaw = tr.querySelector('[data-field="actual"]').value.trim();
+      items.push({
+        name: tr.querySelector('[data-field="name"]').value.trim(),
+        spec: tr.querySelector('[data-field="spec"]').value.trim(),
+        unit: tr.querySelector('[data-field="unit"]').value.trim(),
+        quantity: Number(tr.querySelector('[data-field="quantity"]').value) || 1,
+        estimate: Number(tr.querySelector('[data-field="estimate"]').value) || 0,
+        actual: hasValidNumber(actRaw) ? Number(actRaw) : '',
+        note: tr.querySelector('[data-field="note"]').value.trim(),
+        internalNote: tr.querySelector('[data-field="internalNote"]').value.trim(),
+        imageUrl: tr._imageUrl || ''
+      });
+    });
+    return items;
+  }
+
+  function recalcTotals(tbodyId, estElId, actElId, effElId) {
+    const items = collectItemsFromTbody(tbodyId);
+    let est = 0;
+    let act = 0;
+    let eff = 0;
+    items.forEach(function (item) {
+      const qty = item.quantity || 0;
+      const estSub = item.estimate * qty;
+      const hasAct = hasValidNumber(item.actual);
+      const actSub = hasAct ? Number(item.actual) * qty : 0;
+      est += estSub;
+      act += actSub;
+      eff += hasAct ? actSub : estSub;
+    });
+    document.getElementById(estElId).textContent = formatNT(est);
+    document.getElementById(actElId).textContent = formatNT(act);
+    document.getElementById(effElId).textContent = formatNT(eff);
+  }
+
+  function recalcCreateTotals() {
+    recalcTotals('createItemsBody', 'createEstimateTotal', 'createActualTotal', 'createEffectiveTotal');
+  }
+
+  function recalcEditTotals() {
+    recalcTotals('editItemsBody', 'editEstimateTotal', 'editActualTotal', 'editEffectiveTotal');
+  }
+
+  function formatProjectTitle(proj) {
+    if (!proj || !proj.year) return '';
+    const shortLabel = proj.shortName || proj.workPlan || proj.projectId || '';
+    return shortLabel ? (proj.year + ' ' + shortLabel) : String(proj.year);
+  }
+
+  function resetCreateForm() {
+    document.getElementById('newDate').value = todayStr();
+    updateRocDatePreview('newDate', 'newDateRocPreview', 'newDateRangeWarning');
+    document.getElementById('newYearDisplay').value = (state.dashboard && state.dashboard.projectId)
+      ? (formatProjectTitle(state.dashboard) + ' (' + state.dashboard.projectId + ')')
+      : '尚未選擇專案';
+    document.getElementById('newWorkPlan').value = (state.dashboard && state.dashboard.workPlan) || '';
+    document.getElementById('newExpenseCategory').value = '';
+    document.getElementById('newAdvancePayment').value = '否';
+    document.getElementById('newSummary').value = '';
+
+    const tbody = document.getElementById('createItemsBody');
+    tbody.innerHTML = '';
+    tbody.appendChild(createItemRowElement({}, 'createItemsBody', recalcCreateTotals, updateCreateLimitUI));
+    recalcCreateTotals();
+    updateCreateLimitUI();
+  }
+
+  // ==================== 畫面渲染 ====================
+
+  function renderProjectSelect() {
+    const select = document.getElementById('yearSelect');
+    const list = state.projects.slice().sort(function (a, b) {
+      const aClosed = a.projectStatus === '已結案' ? 1 : 0;
+      const bClosed = b.projectStatus === '已結案' ? 1 : 0;
+      if (aClosed !== bClosed) return aClosed - bClosed;
+      return (Number(b.year) - Number(a.year)) || b.year.localeCompare(a.year) || a.projectId.localeCompare(b.projectId);
+    });
+
+    select.innerHTML = '';
+    if (list.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '尚無補助專案（請先新增）';
+      select.appendChild(opt);
+      return;
+    }
+
+    list.forEach(function (item) {
+      const opt = document.createElement('option');
+      opt.value = item.projectId;
+      const isClosed = item.projectStatus === '已結案';
+      const roleTag = item.userRole === 'editor' ? ' [共編]' : (item.userRole === 'viewer' ? ' [唯讀]' : '');
+      opt.textContent = (isClosed ? '🔒 ' : '') + formatProjectTitle(item) + roleTag;
+      if (item.projectId === state.activeProjectId) {
+        opt.selected = true;
+      }
+      select.appendChild(opt);
+    });
+  }
+
+  function applyProjectRoleUI(dashboard) {
+    const uid = state.currentUserId || (dashboard && dashboard.currentUserId) || '-';
+    const userEl = document.getElementById('currentUserIdText');
+    if (userEl) userEl.textContent = uid;
+
+    const hasProject = !!(dashboard && dashboard.projectId);
+    const isOwner = hasProject && dashboard.userRole === 'owner';
+    const isEditor = hasProject && dashboard.userRole === 'editor';
+    const isViewer = hasProject && dashboard.userRole === 'viewer';
+    const isClosed = hasProject && dashboard.projectStatus === '已結案';
+    const canCreateReq = hasProject && (isOwner || isEditor) && !isClosed;
+    const canManageProject = hasProject && isOwner && !isClosed;
+
+    const roleBadge = document.getElementById('projectRoleBadge');
+    if (roleBadge) {
+      if (!hasProject) {
+        roleBadge.className = 'hidden';
+        roleBadge.textContent = '';
+      } else if (isViewer) {
+        roleBadge.className = 'inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-700 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300';
+        roleBadge.textContent = '👁️ 授權檢視者';
+      } else if (isEditor) {
+        roleBadge.className = 'inline-flex items-center rounded-full bg-sky-100 dark:bg-sky-950 border border-sky-300 dark:border-sky-700 px-2.5 py-0.5 text-xs font-semibold text-sky-800 dark:text-sky-300';
+        roleBadge.textContent = '✏️ 共編者';
+      } else {
+        roleBadge.className = 'inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-700 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300';
+        roleBadge.textContent = '👑 專案擁有者';
+      }
+    }
+
+    const statusBadge = document.getElementById('projectStatusBadge');
+    if (statusBadge) {
+      if (!hasProject) {
+        statusBadge.className = 'hidden';
+        statusBadge.textContent = '';
+      } else if (isClosed) {
+        statusBadge.className = 'inline-flex items-center rounded-full bg-slate-200 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-200';
+        statusBadge.textContent = '🔒 已結案';
+      } else {
+        statusBadge.className = 'inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950 border border-emerald-300 dark:border-emerald-700 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300';
+        statusBadge.textContent = '● 開啟中';
+      }
+    }
+
+    const toggleCloseBtn = document.getElementById('btnToggleProjectClose');
+    if (toggleCloseBtn) {
+      if (!hasProject || !isOwner) {
+        toggleCloseBtn.classList.add('hidden');
+      } else if (isClosed) {
+        toggleCloseBtn.className = 'inline-flex items-center gap-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-xs font-medium shadow-2xs disabled:opacity-60 transition';
+        toggleCloseBtn.textContent = '重新開啟';
+      } else {
+        toggleCloseBtn.className = 'inline-flex items-center gap-1.5 rounded-md border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 px-2.5 py-1 text-xs font-medium shadow-2xs disabled:opacity-60 transition';
+        toggleCloseBtn.textContent = '結案';
+      }
+    }
+
+    const viewerBanner = document.getElementById('viewerRoleBanner');
+    const viewerCreator = document.getElementById('viewerBannerCreator');
+    if (viewerBanner) viewerBanner.classList.toggle('hidden', !isViewer);
+    if (viewerCreator) viewerCreator.textContent = (dashboard && dashboard.creator) || '-';
+
+    const infoCard = document.getElementById('projectInfoCard');
+    if (infoCard) {
+      infoCard.className = (isClosed
+        ? 'bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-700/70'
+        : 'bg-indigo-50/80 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800') +
+        ' rounded-xl px-4 py-3 flex items-start gap-4 transition-colors';
+    }
+
+    const activeRow = document.getElementById('projectActiveRow');
+    if (activeRow) activeRow.classList.toggle('hidden', isClosed);
+
+    const closedRow = document.getElementById('projectClosedRow');
+    if (closedRow) closedRow.classList.toggle('hidden', !isClosed);
+
+    const approvalEl = document.getElementById('dashboardApprovalDoc');
+    const approvalDoc = hasProject && dashboard.approvalDocNumber ? String(dashboard.approvalDocNumber).trim() : '';
+    if (approvalEl) {
+      if (approvalDoc) {
+        approvalEl.textContent = approvalDoc;
+        approvalEl.className = 'font-medium text-indigo-900 dark:text-indigo-200 break-words';
+      } else {
+        approvalEl.textContent = '無（尚未填寫核定文號）';
+        approvalEl.className = 'text-slate-400 dark:text-slate-500 italic';
+      }
+    }
+
+    const createSection = document.getElementById('createRequisitionSection');
+    if (createSection) createSection.classList.toggle('hidden', !canCreateReq);
+
+    const editProjBtn = document.getElementById('btnEditProjectModal');
+    if (editProjBtn) {
+      const tip = canManageProject ? '編輯目前專案' : '檢視專案資訊（唯讀）';
+      editProjBtn.title = tip;
+      editProjBtn.setAttribute('aria-label', tip);
+      const tipSpan = editProjBtn.querySelector('span');
+      if (tipSpan) tipSpan.textContent = tip;
+    }
+  }
+
+  function renderDashboard(dashboard) {
+    state.dashboard = dashboard;
+    if (dashboard && dashboard.currentUserId) {
+      state.currentUserId = dashboard.currentUserId;
+    }
+    applyProjectRoleUI(dashboard);
+    const s = dashboard.summary;
+    const planText = dashboard.workPlan || '';
+    const fiscalType = dashboard.yearType || dashboard.fiscalType || '學年度';
+    const hasProject = !!dashboard.projectId;
+
+    document.getElementById('dashboardProjectId').textContent = dashboard.projectId || '-';
+    document.getElementById('dashboardPeriodLabel').textContent = hasProject
+      ? (dashboard.periodLabel || (dashboard.year + ' ' + fiscalType))
+      : '尚未建立專案';
+    document.getElementById('dashboardWorkPlan').textContent = planText || '尚未設定（請點擊右上角「+ 新增補助專案」）';
+    document.getElementById('newYearDisplay').value = hasProject
+      ? (formatProjectTitle(dashboard) + ' (' + dashboard.projectId + ')')
+      : '尚未選擇專案';
+    document.getElementById('newWorkPlan').value = planText;
+    updateRocDatePreview('newDate', 'newDateRocPreview', 'newDateRangeWarning');
+
+    document.getElementById('cardTotalBudget').textContent = formatNT(s.totalBudget);
+    document.getElementById('cardActualSpent').textContent = formatNT(s.actualSpent);
+    document.getElementById('cardEstimatedReserved').textContent = formatNT(s.estimatedReserved);
+    document.getElementById('cardRemainingBalance').textContent = formatNT(s.remainingBalance);
+
+    const box = document.getElementById('cardRemainingBox');
+    const label = document.getElementById('cardRemainingLabel');
+    const valEl = document.getElementById('cardRemainingBalance');
+    const hint = document.getElementById('cardRemainingHint');
+
+    box.className = 'flip-card-front cursor-pointer select-none flex flex-col justify-between rounded-xl p-5 shadow-sm transition-colors border ';
+    if (s.remainingBalance < 0) {
+      box.className += 'bg-red-50 dark:bg-red-950/60 border-red-300 dark:border-red-800';
+      label.className = 'text-xs font-semibold uppercase tracking-wider text-red-700 dark:text-red-300';
+      valEl.className = 'mt-1 text-2xl font-bold text-red-700 dark:text-red-300';
+      hint.textContent = '警告：已超出核定補助經費！';
+      hint.className = 'mt-1 text-xs font-semibold text-red-600 dark:text-red-400';
+    } else if (s.remainingBalance === 0 || (s.totalBudget > 0 && s.remainingBalance < s.totalBudget * 0.1)) {
+      box.className += 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800';
+      label.className = 'text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300';
+      valEl.className = 'mt-1 text-2xl font-bold text-amber-700 dark:text-amber-300';
+      hint.textContent = s.remainingBalance === 0 ? '提醒：本年度經費已全數用罄' : '提醒：剩餘可用餘額低於 10%';
+      hint.className = 'mt-1 text-xs font-medium text-amber-700 dark:text-amber-400';
+    } else {
+      box.className += 'bg-emerald-50/70 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800';
+      label.className = 'text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300';
+      valEl.className = 'mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-300';
+      hint.textContent = '補助經費 －（實支＋圈存）';
+      hint.className = 'mt-1 text-xs text-emerald-700/70 dark:text-emerald-400/80';
+    }
+
+    renderRequisitionList(dashboard.requisitions || []);
+  }
+
+  function toggleBalanceCardFlip(forceState) {
+    const card = document.getElementById('balanceFlipCard');
+    if (!card) return;
+    const nextFlipped = typeof forceState === 'boolean'
+      ? forceState
+      : !card.classList.contains('is-flipped');
+    card.classList.toggle('is-flipped', nextFlipped);
+    card.setAttribute('aria-pressed', nextFlipped ? 'true' : 'false');
+  }
+
+  function renderRequisitionList(requisitions) {
+    const container = document.getElementById('requisitionList');
+    const hideArchived = document.getElementById('toggleHideArchived') && document.getElementById('toggleHideArchived').checked;
+    const filtered = (requisitions || []).filter(function (req) {
+      return !hideArchived || !req.isArchived;
+    });
+    const archivedCount = (requisitions || []).filter(function (req) { return req.isArchived; }).length;
+
+    document.getElementById('reqCountBadge').textContent = archivedCount > 0 && hideArchived
+      ? '顯示 ' + filtered.length + ' 筆（已隱藏 ' + archivedCount + ' 筆已封存）'
+      : '共 ' + filtered.length + ' 筆';
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="p-10 text-center text-sm text-slate-400 dark:text-slate-500">目前無符合條件的請購單資料。</div>';
+      return;
+    }
+
+    container.innerHTML = '';
+    filtered.forEach(function (req, reqIdx) {
+      const card = document.createElement('div');
+      const zebraBg = reqIdx % 2 === 0
+        ? 'bg-white dark:bg-slate-900'
+        : 'bg-slate-100/80 dark:bg-slate-800/75';
+      card.className = 'transition-colors ' + zebraBg;
+
+      const statusBadge = req.isFullySettled
+        ? '<span class="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">已核銷實支</span>'
+        : '<span class="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">估價圈存中 (' + req.settledItemCount + '/' + req.itemCount + ' 項已詢價)</span>';
+
+      const archivedBadge = req.isArchived
+        ? '<span class="inline-flex items-center rounded-full bg-slate-200 dark:bg-slate-700 px-2.5 py-0.5 text-xs font-semibold text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-600">🔒 已封存（已送會計開票）</span>'
+        : '';
+
+      const advanceBadge = req.isAdvancePayment === '是'
+        ? '<span class="inline-flex items-center rounded-full bg-sky-100 dark:bg-sky-950 px-2 py-0.5 text-xs font-medium text-sky-800 dark:text-sky-300">代墊</span>'
+        : '';
+
+      const isArchived = !!req.isArchived || req.status === '已封存';
+      const isOwner = isCurrentProjectOwner();
+      const isEditor = isCurrentProjectEditor();
+      const isViewer = isCurrentProjectViewer();
+      const isClosed = isCurrentProjectClosed();
+      const currentUid = (state.currentUserId || '').trim().toLowerCase();
+      const reqCreator = String(req.creatorId || '').trim().toLowerCase();
+      const canEditReq = !isClosed && (isOwner || (isEditor && reqCreator === currentUid));
+      const canDuplicate = !isViewer && (isOwner || isEditor);
+      const isLockedForEdit = isArchived || !canEditReq;
+      let itemsHtml = '';
+      req.items.forEach(function (item, idx) {
+        const effUnit = item.hasActual ? item.actual : item.estimate;
+        const propTag = effUnit > PROPERTY_THRESHOLD
+          ? ' <span class="inline-block rounded bg-purple-100 dark:bg-purple-950 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700 dark:text-purple-300">需財產登記</span>'
+          : '';
+        const itemZebra = idx % 2 === 0
+          ? 'bg-white/70 dark:bg-slate-900/60'
+          : 'bg-slate-100/90 dark:bg-slate-800/80';
+        const hasImg = !!item.imageUrl;
+        const imgBtnHtml = (!canEditReq && !hasImg)
+          ? ''
+          : '<button type="button" data-action="history-item-image" data-item-index="' + idx + '" title="' + (!canEditReq || isArchived ? '檢視品項圖檔' : (hasImg ? '檢視 / 更換品項圖檔' : '上傳品項圖檔')) + '" class="ml-1.5 inline-flex items-center justify-center w-5 h-5 rounded align-middle transition ' +
+            (hasImg
+              ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200'
+              : 'bg-slate-200/80 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-300') + '">' +
+            '<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>' +
+          '</button>';
+        const dragHandleCell = isLockedForEdit
+          ? ''
+          : '<td class="py-1.5 px-1 text-center"><span data-role="drag-handle" title="按住拖拉調整順序" class="inline-flex items-center justify-center w-5 h-5 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-grab active:cursor-grabbing select-none">⋮⋮</span></td>';
+        itemsHtml +=
+          '<tr data-item-index="' + idx + '" class="border-t border-slate-200 dark:border-slate-700 text-xs ' + itemZebra + '">' +
+            dragHandleCell +
+            '<td data-role="item-seq" class="py-1.5 px-2 text-slate-400">' + (idx + 1) + '</td>' +
+            '<td class="py-1.5 pr-3 font-medium text-slate-800 dark:text-slate-100">' + escapeHtml(item.name) + propTag + imgBtnHtml + '</td>' +
+            '<td class="py-1.5 pr-3 text-slate-500 dark:text-slate-400">' + escapeHtml(item.spec || '-') + '</td>' +
+            '<td class="py-1.5 pr-3 text-slate-600 dark:text-slate-300">' + escapeHtml(item.quantity) + ' ' + escapeHtml(item.unit || '') + '</td>' +
+            '<td class="py-1.5 pr-3 text-right ' + (item.estimate < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-700 dark:text-amber-400') + '">' + formatNT(item.estimate) + '</td>' +
+            '<td class="py-1.5 pr-3 text-right font-semibold ' + (item.hasActual ? (item.actual < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400') : 'text-slate-400 dark:text-slate-500') + '">' +
+              (item.hasActual ? formatNT(item.actual) : '尚未填寫') +
+            '</td>' +
+            '<td class="py-1.5 pr-3 text-right font-semibold ' + (item.effectiveAmount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-indigo-700 dark:text-indigo-300') + '">' + formatNT(item.effectiveAmount) + '</td>' +
+            '<td class="py-1.5 pr-3 text-slate-600 dark:text-slate-300">' + escapeHtml(item.note || '') + '</td>' +
+            '<td class="py-1.5 pr-2 text-amber-700 dark:text-amber-300">' + (item.internalNote ? '<span class="inline-block rounded bg-amber-100/80 dark:bg-amber-950/70 px-1.5 py-0.5">' + escapeHtml(item.internalNote) + '</span>' : '') + '</td>' +
+          '</tr>';
+      });
+
+      function makeIconActionBtn(action, tooltip, colorClass, svgInner) {
+        return '<button type="button" data-action="' + action + '" data-id="' + escapeHtml(req.requisitionId) + '" title="' + escapeHtml(tooltip) + '" aria-label="' + escapeHtml(tooltip) + '" class="group relative w-8 h-8 inline-flex items-center justify-center rounded-lg disabled:opacity-60 transition ' + colorClass + '">' +
+          '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' + svgInner + '</svg>' +
+          '<span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-full mb-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-800 dark:bg-slate-700 px-2 py-1 text-[11px] font-medium text-white shadow z-50">' + escapeHtml(tooltip) + '</span>' +
+        '</button>';
+      }
+
+      const printIcon = '<path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />';
+      const duplicateIcon = '<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />';
+      const editIcon = '<path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />';
+      const eyeIcon = '<path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />';
+      const lockIcon = '<path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />';
+      const unlockIcon = '<path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />';
+      const trashIcon = '<path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />';
+
+      let actionButtonsHtml = makeIconActionBtn('print-voucher', '列印支出憑證黏存單', 'bg-emerald-600 text-white hover:bg-emerald-700', printIcon);
+      if (canDuplicate) {
+        actionButtonsHtml += makeIconActionBtn(
+          'duplicate',
+          isClosed ? '複製為新請購單（選擇開啟中的目標專案）' : '複製為新請購單（未送會計）',
+          'border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60',
+          duplicateIcon
+        );
+      }
+      if (canEditReq) {
+        if (isArchived) {
+          actionButtonsHtml +=
+            makeIconActionBtn('edit', '檢視明細（唯讀）', 'border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700', eyeIcon) +
+            makeIconActionBtn('archive', '解除封存（退回修改）', 'border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60', unlockIcon);
+        } else {
+          actionButtonsHtml +=
+            makeIconActionBtn('edit', '修改 / 補填詢價', 'border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700', editIcon) +
+            makeIconActionBtn('archive', '封存（送會計開票）', 'border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60', lockIcon) +
+            makeIconActionBtn('delete', '刪除請購單', 'border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60', trashIcon);
+        }
+      }
+
+      const rocDateText = formatRocDatePreview(req.date).replace(/^民國\s*/, '') || req.date;
+      const simpleStatusBadge = isArchived
+        ? archivedBadge
+        : statusBadge;
+
+      const defaultHiddenClass = isArchived ? 'hidden ' : '';
+      const defaultChevronRotate = isArchived ? '' : ' rotate-180';
+
+      card.innerHTML =
+        '<div data-role="summary-row" role="button" tabindex="0" class="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer select-none hover:bg-indigo-50/50 dark:hover:bg-slate-700/50 transition-colors">' +
+          '<div class="flex items-center gap-2.5 min-w-0 flex-1">' +
+            '<span class="font-mono inline-flex items-center rounded-md bg-indigo-50 dark:bg-indigo-950 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 shrink-0">' + escapeHtml(req.requisitionId) + '</span>' +
+            '<span class="text-xs text-slate-500 dark:text-slate-400 shrink-0 hidden sm:inline">' + escapeHtml(rocDateText) + '</span>' +
+            '<span class="text-sm font-semibold text-slate-900 dark:text-white truncate min-w-0 flex-1">' + escapeHtml(req.summary) + '</span>' +
+            (req.creatorId ? '<span class="hidden md:inline-flex items-center rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[11px] font-mono text-slate-600 dark:text-slate-300 shrink-0">建立：@' + escapeHtml(req.creatorId) + '</span>' : '') +
+            '<span class="shrink-0">' + simpleStatusBadge + '</span>' +
+          '</div>' +
+          '<div class="flex items-center gap-3 shrink-0">' +
+            '<span class="text-sm sm:text-base font-bold text-slate-900 dark:text-white whitespace-nowrap">' + formatNT(req.effectiveTotal) + '</span>' +
+            '<span data-role="chevron" class="text-xs text-slate-400 dark:text-slate-500 transition-transform duration-200' + defaultChevronRotate + '">▼</span>' +
+          '</div>' +
+        '</div>' +
+
+        '<div data-role="detail-panel" class="' + defaultHiddenClass + 'px-4 pb-4 pt-3 border-t border-slate-200/80 dark:border-slate-700/80 space-y-3">' +
+          '<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">' +
+            '<div class="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-4 gap-y-1">' +
+              '<span class="sm:hidden">日期：' + escapeHtml(rocDateText) + '</span>' +
+              '<span>單據建立者：@' + escapeHtml(req.creatorId || '-') + '</span>' +
+              '<span>工作計畫：' + escapeHtml(req.workPlan || '-') + '</span>' +
+              '<span>計劃名稱：' + escapeHtml(req.planName || '-') + '</span>' +
+              '<span>代墊：' + escapeHtml(req.isAdvancePayment || '否') + '</span>' +
+              '<span>估價總計：' + formatNT(req.estimateTotal) + '</span>' +
+              advanceBadge +
+            '</div>' +
+            (actionButtonsHtml ? '<div class="flex flex-wrap items-center gap-1.5">' + actionButtonsHtml + '</div>' : '') +
+          '</div>' +
+
+          '<div class="overflow-x-auto bg-slate-50/70 dark:bg-slate-950/50 rounded-lg border border-slate-200/80 dark:border-slate-700 px-3 py-2">' +
+            '<table class="min-w-full text-left">' +
+              '<thead>' +
+                '<tr class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">' +
+                  (isLockedForEdit ? '' : '<th class="py-1 w-6"></th>') +
+                  '<th class="py-1 px-2">#</th>' +
+                  '<th class="py-1 pr-3">品名</th>' +
+                  '<th class="py-1 pr-3">規格</th>' +
+                  '<th class="py-1 pr-3">數量</th>' +
+                  '<th class="py-1 pr-3 text-right">估價(單價)</th>' +
+                  '<th class="py-1 pr-3 text-right">詢價(單價)</th>' +
+                  '<th class="py-1 pr-3 text-right">小計</th>' +
+                  '<th class="py-1 pr-3">請購單備註</th>' +
+                  '<th class="py-1 pr-2">內部註解</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody data-role="history-items-tbody">' + itemsHtml + '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>';
+
+      const summaryRow = card.querySelector('[data-role="summary-row"]');
+      const detailPanel = card.querySelector('[data-role="detail-panel"]');
+      const chevron = card.querySelector('[data-role="chevron"]');
+      function toggleDetail() {
+        const isHidden = detailPanel.classList.toggle('hidden');
+        chevron.classList.toggle('rotate-180', !isHidden);
+      }
+      summaryRow.addEventListener('click', toggleDetail);
+      summaryRow.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleDetail();
+        }
+      });
+
+      detailPanel.addEventListener('click', function (e) {
+        e.stopPropagation();
+      });
+
+      const editBtn = card.querySelector('[data-action="edit"]');
+      if (editBtn) {
+        editBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          openEditModal(req.requisitionId);
+        });
+      }
+
+      const printBtn = card.querySelector('[data-action="print-voucher"]');
+      if (printBtn) {
+        printBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          handleExportVoucher(req.requisitionId, printBtn);
+        });
+      }
+
+      if (!isLockedForEdit) {
+        const historyItemsTbody = card.querySelector('[data-role="history-items-tbody"]');
+        function refreshHistoryItemRowsStyle(tbodyEl) {
+          tbodyEl.querySelectorAll('tr').forEach(function (r, idx) {
+            const seqEl = r.querySelector('[data-role="item-seq"]');
+            if (seqEl) seqEl.textContent = idx + 1;
+            r.classList.remove('bg-white/70', 'dark:bg-slate-900/60', 'bg-slate-100/90', 'dark:bg-slate-800/80');
+            if (idx % 2 === 0) {
+              r.classList.add('bg-white/70', 'dark:bg-slate-900/60');
+            } else {
+              r.classList.add('bg-slate-100/90', 'dark:bg-slate-800/80');
+            }
+          });
+        }
+
+        enableTableRowDragAndDrop(historyItemsTbody, {
+          onReorder: function (newRows, prevRows) {
+            refreshHistoryItemRowsStyle(historyItemsTbody);
+            const newOrderedItems = newRows.map(function (r) {
+              return req.items[Number(r.getAttribute('data-item-index'))];
+            }).filter(Boolean);
+
+            // 更新索引屬性讓圖檔按鈕與後續拖拉對應最新順序
+            newRows.forEach(function (r, idx) {
+              r.setAttribute('data-item-index', idx);
+              const imgBtn = r.querySelector('[data-action="history-item-image"]');
+              if (imgBtn) imgBtn.setAttribute('data-item-index', idx);
+            });
+            const prevItemsSnapshot = req.items.slice();
+            req.items = newOrderedItems;
+
+            google.script.run
+              .withSuccessHandler(function (res) {
+                if (res && res.success) {
+                  showToast('已儲存新順序', 'success');
+                } else {
+                  req.items = prevItemsSnapshot;
+                  prevRows.forEach(function (r, idx) {
+                    r.setAttribute('data-item-index', idx);
+                    const imgBtn = r.querySelector('[data-action="history-item-image"]');
+                    if (imgBtn) imgBtn.setAttribute('data-item-index', idx);
+                    historyItemsTbody.appendChild(r);
+                  });
+                  refreshHistoryItemRowsStyle(historyItemsTbody);
+                  showAlertModal((res && res.message) || '順序更新失敗', '排序儲存失敗', 'error');
+                }
+              })
+              .withFailureHandler(function (err) {
+                req.items = prevItemsSnapshot;
+                prevRows.forEach(function (r, idx) {
+                  r.setAttribute('data-item-index', idx);
+                  const imgBtn = r.querySelector('[data-action="history-item-image"]');
+                  if (imgBtn) imgBtn.setAttribute('data-item-index', idx);
+                  historyItemsTbody.appendChild(r);
+                });
+                refreshHistoryItemRowsStyle(historyItemsTbody);
+                showAlertModal(err && err.message ? err.message : String(err), '排序儲存失敗', 'error');
+              })
+              .apiReorderRequisitionItems(req.requisitionId, newOrderedItems);
+          }
+        });
+      }
+
+      card.querySelectorAll('[data-action="history-item-image"]').forEach(function (imgBtn) {
+        imgBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          const itemIdx = Number(imgBtn.getAttribute('data-item-index'));
+          const itemObj = req.items[itemIdx];
+          if (!itemObj) return;
+          openImageModal({
+            mode: 'history',
+            requisitionId: req.requisitionId,
+            itemIndex: itemIdx,
+            itemName: itemObj.name,
+            imageUrl: itemObj.imageUrl || '',
+            isArchived: isArchived,
+            isReadOnly: isArchived || !canEditReq
+          });
+        });
+      });
+
+      const duplicateBtn = card.querySelector('[data-action="duplicate"]');
+      if (duplicateBtn) {
+        duplicateBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          openDuplicateModal(req);
+        });
+      }
+
+      const archiveBtn = card.querySelector('[data-action="archive"]');
+      if (archiveBtn) {
+        archiveBtn.addEventListener('click', async function (e) {
+          e.stopPropagation();
+          const nextArchive = !req.isArchived;
+          const confirmMsg = nextArchive
+            ? '確定要封存請購單「' + req.requisitionId + '」嗎？封存代表領據已送會計開票鎖定（照常計入支出與結報，禁止修改與刪除）。'
+            : '確定要解除封存請購單「' + req.requisitionId + '」嗎？解除後將重新開放修改與刪除。';
+          const confirmed = await showConfirmModal(
+            confirmMsg,
+            nextArchive ? '確認封存請購單' : '確認解除封存',
+            nextArchive ? '確認封存' : '解除封存',
+            false
+          );
+          if (!confirmed) return;
+          setButtonLoading(archiveBtn, true, '處理中...');
+          callServer('apiToggleArchiveRequisition', [req.requisitionId, nextArchive], function (data, msg) {
+            showToast(msg, 'success');
+            renderDashboard(data.dashboard);
+          }, function () {
+            setButtonLoading(archiveBtn, false);
+          });
+        });
+      }
+
+      const deleteBtn = card.querySelector('[data-action="delete"]');
+      if (deleteBtn) {
+        deleteBtn.addEventListener('click', async function (e) {
+          e.stopPropagation();
+          const confirmed = await showConfirmModal(
+            '確定要永久刪除請購單「' + req.requisitionId + '」及其所有採購明細嗎？此操作無法復原！',
+            '警告：永久刪除請購單',
+            '確認刪除',
+            true
+          );
+          if (!confirmed) return;
+          setButtonLoading(deleteBtn, true, '刪除中...');
+          callServer('apiDeleteRequisition', [req.requisitionId], function (data, msg) {
+            showToast(msg, 'success');
+            if (data.units) renderUnitOptions(data.units);
+            renderDashboard(data.dashboard);
+          }, function () {
+            setButtonLoading(deleteBtn, false);
+          });
+        });
+      }
+
+      container.appendChild(card);
+    });
+  }
+
+  // ==================== 事件處理 ====================
+
+  function loadInitData(preferredProjectId) {
+    callServer('apiGetInitData', [preferredProjectId || ''], function (data) {
+      state.currentUserId = data.currentUserId || '';
+      state.defaultPrincipal = data.defaultPrincipal || '';
+      state.accountSubjects = Array.isArray(data.accountSubjects) ? data.accountSubjects : [];
+      state.projects = data.projects || [];
+      state.pendingTransfers = data.pendingTransfers || [];
+      state.activeProjectId = data.activeProjectId || '';
+      renderPendingTransferBadge();
+      renderUnitOptions(data.units);
+      renderProjectSelect();
+      renderDashboard(data.dashboard);
+    });
+  }
+
+  function parseClientAccountIds(rawStr) {
+    if (!rawStr) return [];
+    const seen = {};
+    const out = [];
+    String(rawStr).split(/[,，\s]+/).forEach(function (part) {
+      let token = part.trim();
+      if (!token) return;
+      if (token.indexOf('@') !== -1) token = token.split('@')[0].trim();
+      token = token.toLowerCase();
+      if (token && !seen[token]) {
+        seen[token] = true;
+        out.push(token);
+      }
+    });
+    return out;
+  }
+
+  function renderPendingTransferBadge() {
+    const badge = document.getElementById('pendingTransferBadge');
+    if (!badge) return;
+    const count = (state.pendingTransfers || []).length;
+    badge.classList.toggle('hidden', count === 0);
+    if (count > 0) {
+      badge.textContent = '待接收 (' + count + ')';
+    }
+  }
+
+  function openAccountPermissionModal() {
+    document.getElementById('permModalUserId').textContent = state.currentUserId || '-';
+    renderPermPendingList();
+    renderPermProjectSelect();
+    renderPermSelectedProjectDetails();
+    openModal('accountPermissionModal');
+  }
+
+  function renderPermPendingList() {
+    const section = document.getElementById('permPendingSection');
+    const listEl = document.getElementById('permPendingList');
+    const pending = state.pendingTransfers || [];
+    section.classList.toggle('hidden', pending.length === 0);
+    listEl.innerHTML = '';
+
+    pending.forEach(function (item) {
+      const title = item.shortName ? (item.year + ' ' + item.shortName) : (item.year + ' ' + item.projectId);
+      const card = document.createElement('div');
+      card.className = 'rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5';
+      card.innerHTML =
+        '<div class="min-w-0">' +
+          '<div class="text-sm font-bold text-slate-900 dark:text-white truncate">' + escapeHtml(title) + ' <span class="font-mono text-xs text-slate-500">(' + escapeHtml(item.projectId) + ')</span></div>' +
+          '<div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">來自：<span class="font-mono font-semibold">' + escapeHtml(item.creator || '-') + '</span></div>' +
+        '</div>' +
+        '<div class="flex items-center gap-2 shrink-0">' +
+          '<button type="button" data-action="accept-transfer" data-id="' + escapeHtml(item.projectId) + '" class="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition">同意接收</button>' +
+          '<button type="button" data-action="decline-transfer" data-id="' + escapeHtml(item.projectId) + '" class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">婉拒</button>' +
+        '</div>';
+
+      card.querySelector('[data-action="accept-transfer"]').addEventListener('click', async function () {
+        const btn = this;
+        const ok = await showConfirmModal(
+          '確定要接收專案「' + title + '」的擁有權嗎？\n接收後您將成為此專案的建立者（擁有者），原建立者將自動保留於可觀看名單。',
+          '確認接收專案擁有權',
+          '同意接收',
+          false
+        );
+        if (!ok) return;
+        setButtonLoading(btn, true, '處理中...');
+        callServer('apiRespondOwnershipTransfer', [item.projectId, true], function (data, msg) {
+          state.projects = data.projects || [];
+          state.pendingTransfers = data.pendingTransfers || [];
+          state.activeProjectId = item.projectId;
+          renderPendingTransferBadge();
+          renderProjectSelect();
+          renderPermPendingList();
+          renderPermProjectSelect();
+          renderPermSelectedProjectDetails();
+          callServer('apiGetProjectDashboard', [item.projectId], function (dash) {
+            renderDashboard(dash);
+          });
+          showToast(msg, 'success');
+        }, function () {
+          setButtonLoading(btn, false);
+        });
+      });
+
+      card.querySelector('[data-action="decline-transfer"]').addEventListener('click', async function () {
+        const btn = this;
+        const ok = await showConfirmModal(
+          '確定要婉拒專案「' + title + '」的擁有權轉移邀請嗎？',
+          '確認婉拒轉移',
+          '確認婉拒',
+          false
+        );
+        if (!ok) return;
+        setButtonLoading(btn, true, '處理中...');
+        callServer('apiRespondOwnershipTransfer', [item.projectId, false], function (data, msg) {
+          state.projects = data.projects || [];
+          state.pendingTransfers = data.pendingTransfers || [];
+          renderPendingTransferBadge();
+          renderPermPendingList();
+          showToast(msg, 'info');
+        }, function () {
+          setButtonLoading(btn, false);
+        });
+      });
+
+      listEl.appendChild(card);
+    });
+  }
+
+  function renderPermProjectSelect() {
+    const select = document.getElementById('permProjectSelect');
+    const emptyMsg = document.getElementById('permNoOwnedProjectsMsg');
+    const controls = document.getElementById('permOwnerControls');
+    const owned = (state.projects || []).filter(function (p) { return p.userRole === 'owner'; });
+
+    select.innerHTML = '';
+    if (owned.length === 0) {
+      emptyMsg.classList.remove('hidden');
+      controls.classList.add('hidden');
+      return;
+    }
+
+    emptyMsg.classList.add('hidden');
+    controls.classList.remove('hidden');
+
+    const prevSelected = select.value;
+    let targetId = '';
+    if (owned.some(function (p) { return p.projectId === state.activeProjectId; })) {
+      targetId = state.activeProjectId;
+    } else if (prevSelected && owned.some(function (p) { return p.projectId === prevSelected; })) {
+      targetId = prevSelected;
+    } else {
+      targetId = owned[0].projectId;
+    }
+
+    owned.forEach(function (proj) {
+      const opt = document.createElement('option');
+      opt.value = proj.projectId;
+      opt.textContent = formatProjectTitle(proj) + ' (' + proj.projectId + ')';
+      if (proj.projectId === targetId) opt.selected = true;
+      select.appendChild(opt);
+    });
+  }
+
+  function getSelectedPermProject() {
+    const pid = document.getElementById('permProjectSelect').value;
+    return (state.projects || []).find(function (p) { return p.projectId === pid && p.userRole === 'owner'; }) || null;
+  }
+
+  function renderPermSelectedProjectDetails() {
+    const proj = getSelectedPermProject();
+    const tagsEl = document.getElementById('permViewerTags');
+    const countEl = document.getElementById('permViewerCount');
+    const reqBox = document.getElementById('permTransferRequestBox');
+    const pendingBox = document.getElementById('permTransferPendingBox');
+    const pendingTargetEl = document.getElementById('permPendingTargetText');
+
+    tagsEl.innerHTML = '';
+    if (!proj) {
+      countEl.textContent = '0 人';
+      return;
+    }
+
+    const viewers = proj.viewerList || [];
+    countEl.textContent = viewers.length + ' 人';
+    if (viewers.length === 0) {
+      tagsEl.innerHTML = '<span class="text-xs text-slate-400 dark:text-slate-500">尚未設定可觀看人員</span>';
+    } else {
+      viewers.forEach(function (uid) {
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 px-2.5 py-1 text-xs font-mono font-medium text-slate-700 dark:text-slate-200 shadow-2xs';
+        chip.innerHTML =
+          '<span>' + escapeHtml(uid) + '</span>' +
+          '<button type="button" data-action="remove-viewer" data-uid="' + escapeHtml(uid) + '" title="移除 ' + escapeHtml(uid) + '" class="w-4 h-4 inline-flex items-center justify-center rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 transition">&times;</button>';
+        chip.querySelector('[data-action="remove-viewer"]').addEventListener('click', function () {
+          const nextViewers = viewers.filter(function (v) { return v !== uid; });
+          savePermViewers(proj.projectId, nextViewers);
+        });
+        tagsEl.appendChild(chip);
+      });
+    }
+
+    if (proj.pendingTransferTo) {
+      reqBox.classList.add('hidden');
+      pendingBox.classList.remove('hidden');
+      pendingTargetEl.textContent = proj.pendingTransferTo;
+    } else {
+      reqBox.classList.remove('hidden');
+      pendingBox.classList.add('hidden');
+      document.getElementById('permTransferTargetInput').value = '';
+    }
+  }
+
+  function savePermViewers(projectId, nextViewerIds, btnOpt) {
+    if (btnOpt) setButtonLoading(btnOpt, true, '儲存中...');
+    callServer('apiUpdateProjectViewers', [projectId, nextViewerIds], function (data, msg) {
+      state.projects = data.projects || [];
+      if (state.dashboard && state.dashboard.projectId === projectId && data.result) {
+        state.dashboard.viewerList = data.result.viewerList;
+        state.dashboard.viewersText = data.result.viewersText;
+      }
+      renderPermSelectedProjectDetails();
+      showToast(msg, 'success');
+    }, function () {
+      if (btnOpt) setButtonLoading(btnOpt, false);
+    });
+  }
+
+  function handleProjectChange() {
+    const selectedProjectId = document.getElementById('yearSelect').value;
+    state.activeProjectId = selectedProjectId;
+    if (!selectedProjectId) return;
+    callServer('apiGetProjectDashboard', [selectedProjectId], function (dashboard) {
+      renderDashboard(dashboard);
+    });
+  }
+
+  function openDuplicateModal(req) {
+    const targetProjects = (state.projects || []).filter(function (p) {
+      return (p.userRole === 'owner' || p.userRole === 'editor') && p.projectStatus !== '已結案';
+    });
+    if (targetProjects.length === 0) {
+      showAlertModal('您目前沒有「開啟中」且具備建立或共編權限的專案可供複製目標（已結案專案無法複製進入）。', '無法複製請購單', 'error');
+      return;
+    }
+
+    state.duplicatingReq = req;
+    const summaryBox = document.getElementById('duplicateSourceSummary');
+    summaryBox.innerHTML =
+      '<div><span class="text-slate-500 dark:text-slate-400">來源編號：</span><span class="font-mono font-bold text-indigo-700 dark:text-indigo-300">' + escapeHtml(req.requisitionId) + '</span></div>' +
+      '<div><span class="text-slate-500 dark:text-slate-400">計劃／摘要：</span><span class="font-semibold text-slate-800 dark:text-slate-100">' + escapeHtml(req.planName || req.summary || '-') + (req.planName && req.summary ? (' — ' + req.summary) : '') + '</span></div>' +
+      '<div><span class="text-slate-500 dark:text-slate-400">金額／明細：</span><span class="font-semibold text-slate-800 dark:text-slate-100">' + formatNT(req.effectiveTotal) + '（共 ' + (req.items ? req.items.length : 0) + ' 筆品項）</span></div>';
+
+    const select = document.getElementById('duplicateTargetProjectSelect');
+    select.innerHTML = '';
+    targetProjects.forEach(function (proj) {
+      const opt = document.createElement('option');
+      opt.value = proj.projectId;
+      const isCurrent = proj.projectId === state.activeProjectId;
+      opt.textContent = formatProjectTitle(proj) + (isCurrent ? '（目前專案）' : '');
+      if (isCurrent) {
+        opt.selected = true;
+      }
+      select.appendChild(opt);
+    });
+
+    openModal('duplicateModal');
+  }
+
+  function openEditModal(reqId) {
+    const req = (state.dashboard && state.dashboard.requisitions || []).find(function (r) {
+      return r.requisitionId === reqId;
+    });
+    if (!req) return;
+
+    state.editingReqId = reqId;
+    document.getElementById('editModalReqId').textContent = reqId;
+    document.getElementById('editDate').value = req.date || todayStr();
+    updateRocDatePreview('editDate', 'editDateRocPreview', 'editDateRangeWarning');
+    document.getElementById('editWorkPlan').value = req.workPlan || '';
+    document.getElementById('editExpenseCategory').value = req.planName || '';
+    document.getElementById('editAdvancePayment').value = req.isAdvancePayment || '否';
+    document.getElementById('editSummary').value = req.summary || '';
+
+    const tbody = document.getElementById('editItemsBody');
+    tbody.innerHTML = '';
+    req.items.forEach(function (item) {
+      tbody.appendChild(createItemRowElement(item, 'editItemsBody', recalcEditTotals, updateEditLimitUI));
+    });
+    recalcEditTotals();
+    updateEditLimitUI();
+
+    const isOwner = isCurrentProjectOwner();
+    const isEditor = isCurrentProjectEditor();
+    const isClosed = isCurrentProjectClosed();
+    const currentUid = (state.currentUserId || '').trim().toLowerCase();
+    const reqCreator = String(req.creatorId || '').trim().toLowerCase();
+    const canEditReq = !isClosed && (isOwner || (isEditor && reqCreator === currentUid));
+    const isReadOnly = !!req.isArchived || !canEditReq;
+    document.getElementById('editModalReqId').textContent = isClosed
+      ? (reqId + '（專案已結案 · 唯讀檢視）')
+      : (!canEditReq ? (reqId + '（唯讀檢視）') : (req.isArchived ? (reqId + '（已封存鎖定 · 唯讀檢視）') : reqId));
+    document.getElementById('editReqForm').querySelectorAll('input, select').forEach(function (el) {
+      el.disabled = isReadOnly;
+    });
+    document.getElementById('btnAddEditItem').classList.toggle('hidden', isReadOnly);
+    document.getElementById('btnSaveEdit').classList.toggle('hidden', isReadOnly);
+    tbody.querySelectorAll('.btn-remove-row').forEach(function (btn) {
+      btn.classList.toggle('hidden', isReadOnly);
+    });
+    tbody.querySelectorAll('[data-role="drag-handle"]').forEach(function (handle) {
+      handle.classList.toggle('hidden', isReadOnly);
+    });
+
+    openModal('editModal');
+  }
+
+  function showExportResult(data, msg) {
+    showToast(msg, 'success');
+    document.getElementById('exportFileName').textContent = data.fileName;
+    document.getElementById('exportDocLink').href = data.docUrl;
+    document.getElementById('exportPdfLink').href = data.pdfUrl;
+    openModal('exportModal');
+  }
+
+  function handleExportVoucher(reqId, btn) {
+    setButtonLoading(btn, true, '產出中...');
+    callServer('apiExportVoucherDoc', [reqId], function (data, msg) {
+      showExportResult(data, msg);
+    }, function () {
+      setButtonLoading(btn, false);
+    });
+  }
+
+  // ==================== 初始化綁定 ====================
+
+  document.addEventListener('DOMContentLoaded', function () {
+    syncThemeToggleUI();
+    resetCreateForm();
+    loadInitData();
+
+    enableTableRowDragAndDrop(document.getElementById('createItemsBody'), {
+      onReorder: recalcCreateTotals
+    });
+    enableTableRowDragAndDrop(document.getElementById('editItemsBody'), {
+      onReorder: recalcEditTotals
+    });
+
+    document.getElementById('btnThemeToggle').addEventListener('click', function () {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      syncThemeToggleUI();
+    });
+
+    document.getElementById('cardRemainingBox').addEventListener('click', function () {
+      toggleBalanceCardFlip(true);
+    });
+    document.getElementById('cardRemainingBack').addEventListener('click', function () {
+      toggleBalanceCardFlip(false);
+    });
+    document.getElementById('btnFlipBackBalance').addEventListener('click', function (e) {
+      e.stopPropagation();
+      toggleBalanceCardFlip(false);
+    });
+
+    document.getElementById('toggleHideArchived').addEventListener('change', function () {
+      if (state.dashboard) {
+        renderRequisitionList(state.dashboard.requisitions || []);
+      }
+    });
+
+    document.getElementById('newDate').addEventListener('change', function () {
+      updateRocDatePreview('newDate', 'newDateRocPreview', 'newDateRangeWarning');
+    });
+    document.getElementById('editDate').addEventListener('change', function () {
+      updateRocDatePreview('editDate', 'editDateRocPreview', 'editDateRangeWarning');
+    });
+
+    document.getElementById('yearSelect').addEventListener('change', handleProjectChange);
+
+    document.getElementById('btnRefresh').addEventListener('click', function () {
+      const btn = this;
+      setButtonLoading(btn, true, '載入中...');
+      callServer('apiGetInitData', [state.activeProjectId], function (data, msg) {
+        state.projects = data.projects || [];
+        state.activeProjectId = data.activeProjectId || '';
+        renderUnitOptions(data.units);
+        renderProjectSelect();
+        renderDashboard(data.dashboard);
+        showToast(msg, 'info');
+      }, function () {
+        setButtonLoading(btn, false);
+      });
+    });
+
+    document.getElementById('btnToggleCreateForm').addEventListener('click', function () {
+      const form = document.getElementById('createReqForm');
+      const isHidden = form.classList.toggle('hidden');
+      this.textContent = isHidden ? '展開表單' : '收合表單';
+    });
+
+    document.getElementById('btnAddCreateItem').addEventListener('click', function () {
+      const tbody = document.getElementById('createItemsBody');
+      if (tbody.querySelectorAll('tr').length >= MAX_ITEMS_PER_REQUISITION) {
+        showToast('已達單筆請購 7 筆上限，如需採購更多品項請另開新請購單。', 'error');
+        return;
+      }
+      tbody.appendChild(createItemRowElement({}, 'createItemsBody', recalcCreateTotals, updateCreateLimitUI));
+      recalcCreateTotals();
+      updateCreateLimitUI();
+    });
+
+    document.getElementById('btnAddEditItem').addEventListener('click', function () {
+      const tbody = document.getElementById('editItemsBody');
+      if (tbody.querySelectorAll('tr').length >= MAX_ITEMS_PER_REQUISITION) {
+        showToast('已達單筆請購 7 筆上限，如需採購更多品項請另開新請購單。', 'error');
+        return;
+      }
+      tbody.appendChild(createItemRowElement({}, 'editItemsBody', recalcEditTotals, updateEditLimitUI));
+      recalcEditTotals();
+      updateEditLimitUI();
+    });
+
+    document.getElementById('createReqForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubmitCreate');
+      const items = collectItemsFromTbody('createItemsBody');
+      if (items.some(function (it) { return !it.name; })) {
+        showToast('請填寫所有採購品項的「名稱」。', 'error');
+        return;
+      }
+
+      const payload = {
+        projectId: state.activeProjectId,
+        date: document.getElementById('newDate').value,
+        workPlan: document.getElementById('newWorkPlan').value.trim(),
+        planName: document.getElementById('newExpenseCategory').value.trim(),
+        isAdvancePayment: document.getElementById('newAdvancePayment').value,
+        summary: document.getElementById('newSummary').value.trim(),
+        items: items
+      };
+
+      const pendingUploads = [];
+      document.getElementById('createItemsBody').querySelectorAll('tr').forEach(function (tr, idx) {
+        if (tr._pendingImage) {
+          pendingUploads.push({
+            itemIndex: idx,
+            itemName: tr.querySelector('[data-field="name"]').value.trim() || ('第 ' + (idx + 1) + ' 項'),
+            pending: tr._pendingImage
+          });
+        }
+      });
+
+      setButtonLoading(btn, true, '儲存中...');
+      callServer('apiCreateRequisition', [payload], async function (data) {
+        const newReqId = data.created.requisitionId;
+        let latestDashboard = data.dashboard;
+
+        if (pendingUploads.length > 0) {
+          setButtonLoading(btn, true, '上傳圖檔中...');
+          for (let i = 0; i < pendingUploads.length; i++) {
+            const up = pendingUploads[i];
+            try {
+              const upRes = await new Promise(function (resolve, reject) {
+                google.script.run
+                  .withSuccessHandler(function (res) {
+                    if (res && res.success) resolve(res.data);
+                    else reject(new Error((res && res.message) || '上傳失敗'));
+                  })
+                  .withFailureHandler(reject)
+                  .apiUploadItemImage({
+                    projectId: state.activeProjectId,
+                    requisitionId: newReqId,
+                    itemIndex: up.itemIndex,
+                    itemName: up.itemName,
+                    fileName: up.pending.fileName,
+                    mimeType: up.pending.mimeType,
+                    base64Data: up.pending.base64Data
+                  });
+              });
+              if (upRes && upRes.dashboard) {
+                latestDashboard = upRes.dashboard;
+              }
+            } catch (uploadErr) {
+              showToast('品項「' + up.itemName + '」圖檔上傳失敗：' + uploadErr.message, 'error');
+            }
+          }
+        }
+
+        setButtonLoading(btn, false);
+        showToast('請購單 ' + newReqId + ' 已建立（共 ' + data.created.itemCount + ' 筆明細）', 'success');
+        if (data.units) renderUnitOptions(data.units);
+        resetCreateForm();
+        renderDashboard(latestDashboard);
+      }, function () {
+        if (pendingUploads.length === 0) {
+          setButtonLoading(btn, false);
+        }
+      });
+    });
+
+    document.getElementById('editReqForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveEdit');
+      const items = collectItemsFromTbody('editItemsBody');
+      if (items.some(function (it) { return !it.name; })) {
+        showToast('請填寫所有採購品項的「名稱」。', 'error');
+        return;
+      }
+
+      const payload = {
+        requisitionId: state.editingReqId,
+        projectId: state.activeProjectId,
+        requisition: {
+          date: document.getElementById('editDate').value,
+          workPlan: document.getElementById('editWorkPlan').value.trim(),
+          planName: document.getElementById('editExpenseCategory').value.trim(),
+          isAdvancePayment: document.getElementById('editAdvancePayment').value,
+          summary: document.getElementById('editSummary').value.trim()
+        },
+        items: items
+      };
+
+      setButtonLoading(btn, true, '更新中...');
+      callServer('apiUpdateRequisitionInquiries', [payload], function (data, msg) {
+        showToast(msg, 'success');
+        if (data.units) renderUnitOptions(data.units);
+        closeModal('editModal');
+        renderDashboard(data.dashboard);
+      }, function () {
+        setButtonLoading(btn, false);
+      });
+    });
+
+    document.getElementById('btnOpenBudgetModal').addEventListener('click', function () {
+      const defaultRocYear = String(new Date().getFullYear() - 1911);
+      document.getElementById('budgetProjectIdInput').value = '';
+      document.getElementById('budgetModalTitle').textContent = '新增年度補助專案';
+      document.getElementById('budgetYearInput').value = (state.dashboard && state.dashboard.year) || defaultRocYear;
+      document.getElementById('budgetFiscalTypeInput').value = '學年度';
+      document.getElementById('budgetAmountInput').value = '';
+      document.getElementById('budgetShortNameInput').value = '';
+      document.getElementById('budgetApprovalDocInput').value = '';
+      let fallbackPrincipal = state.defaultPrincipal || '';
+      if (!fallbackPrincipal && state.projects && state.projects.length > 0) {
+        for (let i = state.projects.length - 1; i >= 0; i--) {
+          if (state.projects[i].principal) {
+            fallbackPrincipal = state.projects[i].principal;
+            break;
+          }
+        }
+      }
+      document.getElementById('budgetPrincipalInput').value = fallbackPrincipal;
+      document.getElementById('budgetWorkPlanInput').value = '';
+      document.getElementById('budgetCreatorInput').value = state.currentUserId || '-';
+      document.getElementById('budgetCoEditorsInput').value = '';
+      document.getElementById('budgetViewersInput').value = '';
+      document.getElementById('budgetForm').querySelectorAll('input:not([readonly]), select').forEach(function (el) {
+        el.disabled = false;
+      });
+      document.getElementById('btnSaveBudget').classList.remove('hidden');
+      document.getElementById('btnToggleWorkPlanDropdown').disabled = false;
+      closeWorkPlanDropdown();
+      openModal('budgetModal');
+    });
+
+    document.getElementById('btnEditProjectModal').addEventListener('click', function () {
+      if (!state.activeProjectId || !state.dashboard) {
+        showToast('請先選擇要編輯的補助專案。', 'error');
+        return;
+      }
+      const isReadOnly = isCurrentProjectReadOnly();
+      document.getElementById('budgetProjectIdInput').value = state.activeProjectId;
+      document.getElementById('budgetModalTitle').textContent = isReadOnly
+        ? ('檢視補助專案（' + state.activeProjectId + ' · 唯讀）')
+        : ('編輯補助專案（' + state.activeProjectId + '）');
+      document.getElementById('budgetYearInput').value = state.dashboard.year || '';
+      document.getElementById('budgetFiscalTypeInput').value = state.dashboard.yearType || state.dashboard.fiscalType || '學年度';
+      document.getElementById('budgetAmountInput').value = state.dashboard.summary ? state.dashboard.summary.totalBudget : 0;
+      document.getElementById('budgetShortNameInput').value = state.dashboard.shortName || '';
+      document.getElementById('budgetApprovalDocInput').value = state.dashboard.approvalDocNumber || '';
+      document.getElementById('budgetPrincipalInput').value = state.dashboard.principal || '';
+      document.getElementById('budgetWorkPlanInput').value = state.dashboard.workPlan || '';
+      document.getElementById('budgetCreatorInput').value = state.dashboard.creator || state.currentUserId || '-';
+      document.getElementById('budgetCoEditorsInput').value = state.dashboard.coEditorsText || '';
+      document.getElementById('budgetViewersInput').value = state.dashboard.viewersText || '';
+      document.getElementById('budgetForm').querySelectorAll('input:not([readonly]), select').forEach(function (el) {
+        el.disabled = isReadOnly;
+      });
+      document.getElementById('btnSaveBudget').classList.toggle('hidden', isReadOnly);
+      document.getElementById('btnToggleWorkPlanDropdown').disabled = isReadOnly;
+      closeWorkPlanDropdown();
+      openModal('budgetModal');
+    });
+
+    // ==================== 工作計畫（會計科目）模糊搜尋下拉選單 ====================
+
+    const workPlanDropdownState = {
+      isOpen: false,
+      activeIndex: -1,
+      filtered: []
+    };
+
+    function highlightWorkPlanText(text, terms) {
+      if (!terms || terms.length === 0) return escapeHtml(text);
+      const escapedTerms = terms
+        .slice()
+        .sort(function (a, b) { return b.length - a.length; })
+        .map(function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+      const regex = new RegExp('(' + escapedTerms.join('|') + ')', 'gi');
+      let out = '';
+      let lastIdx = 0;
+      let match;
+      while ((match = regex.exec(text)) !== null) {
+        if (match.index > lastIdx) {
+          out += escapeHtml(text.slice(lastIdx, match.index));
+        }
+        out += '<mark class="bg-amber-200/80 dark:bg-amber-700/60 text-inherit rounded px-0.5 font-semibold">' + escapeHtml(match[0]) + '</mark>';
+        lastIdx = regex.lastIndex;
+      }
+      if (lastIdx < text.length) {
+        out += escapeHtml(text.slice(lastIdx));
+      }
+      return out;
+    }
+
+    function closeWorkPlanDropdown() {
+      const dd = document.getElementById('work-plan-dropdown');
+      if (dd) dd.classList.add('hidden');
+      workPlanDropdownState.isOpen = false;
+      workPlanDropdownState.activeIndex = -1;
+    }
+
+    function setWorkPlanActiveIndex(idx) {
+      const dd = document.getElementById('work-plan-dropdown');
+      if (!dd) return;
+      const items = dd.querySelectorAll('[data-wp-idx]');
+      items.forEach(function (el, i) {
+        const active = i === idx;
+        el.classList.toggle('bg-indigo-50', active);
+        el.classList.toggle('dark:bg-indigo-900/60', active);
+        el.classList.toggle('text-indigo-700', active);
+        el.classList.toggle('dark:text-indigo-200', active);
+      });
+      workPlanDropdownState.activeIndex = idx;
+      if (idx >= 0 && items[idx]) {
+        items[idx].scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function openWorkPlanDropdown(showAll) {
+      const input = document.getElementById('budgetWorkPlanInput');
+      const dd = document.getElementById('work-plan-dropdown');
+      if (!input || !dd || input.disabled) return;
+
+      const subjects = state.accountSubjects || [];
+      const query = showAll ? '' : input.value.trim();
+      const terms = query ? query.toLowerCase().split(/\s+/).filter(Boolean) : [];
+      const filtered = terms.length === 0
+        ? subjects.slice()
+        : subjects.filter(function (s) {
+            const lower = s.toLowerCase();
+            return terms.every(function (t) { return lower.indexOf(t) !== -1; });
+          });
+
+      workPlanDropdownState.filtered = filtered;
+      workPlanDropdownState.activeIndex = -1;
+      workPlanDropdownState.isOpen = true;
+      dd.innerHTML = '';
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'px-3 py-2 text-xs text-slate-400 dark:text-slate-500';
+        empty.textContent = subjects.length === 0
+          ? '試算表尚未設定「會計科目」工作表，可直接手動輸入'
+          : '查無符合的會計科目，可直接手動輸入';
+        dd.appendChild(empty);
+      } else {
+        filtered.forEach(function (subj, idx) {
+          const opt = document.createElement('button');
+          opt.type = 'button';
+          opt.setAttribute('data-wp-idx', String(idx));
+          opt.className = 'w-full text-left px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer block truncate';
+          opt.title = subj;
+          opt.innerHTML = highlightWorkPlanText(subj, terms);
+          opt.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            input.value = subj;
+            closeWorkPlanDropdown();
+          });
+          dd.appendChild(opt);
+        });
+      }
+      dd.classList.remove('hidden');
+    }
+
+    const workPlanInputEl = document.getElementById('budgetWorkPlanInput');
+    workPlanInputEl.addEventListener('focus', function () {
+      openWorkPlanDropdown(!workPlanInputEl.value.trim());
+    });
+    workPlanInputEl.addEventListener('input', function () {
+      openWorkPlanDropdown(false);
+    });
+    workPlanInputEl.addEventListener('keydown', function (e) {
+      if (!workPlanDropdownState.isOpen) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          openWorkPlanDropdown(!workPlanInputEl.value.trim());
+        }
+        return;
+      }
+      const len = workPlanDropdownState.filtered.length;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (len > 0) {
+          const next = workPlanDropdownState.activeIndex < len - 1 ? workPlanDropdownState.activeIndex + 1 : 0;
+          setWorkPlanActiveIndex(next);
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (len > 0) {
+          const prev = workPlanDropdownState.activeIndex > 0 ? workPlanDropdownState.activeIndex - 1 : len - 1;
+          setWorkPlanActiveIndex(prev);
+        }
+      } else if (e.key === 'Enter') {
+        if (workPlanDropdownState.activeIndex >= 0 && workPlanDropdownState.filtered[workPlanDropdownState.activeIndex]) {
+          e.preventDefault();
+          workPlanInputEl.value = workPlanDropdownState.filtered[workPlanDropdownState.activeIndex];
+          closeWorkPlanDropdown();
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeWorkPlanDropdown();
+      }
+    });
+
+    document.getElementById('btnToggleWorkPlanDropdown').addEventListener('click', function () {
+      if (workPlanDropdownState.isOpen) {
+        closeWorkPlanDropdown();
+      } else {
+        openWorkPlanDropdown(true);
+        workPlanInputEl.focus();
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      const box = document.getElementById('workPlanCombobox');
+      if (workPlanDropdownState.isOpen && box && !box.contains(e.target)) {
+        closeWorkPlanDropdown();
+      }
+    });
+
+    document.getElementById('budgetForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const editingProjectId = document.getElementById('budgetProjectIdInput').value.trim();
+      if (editingProjectId && isCurrentProjectReadOnly()) return;
+      const btn = document.getElementById('btnSaveBudget');
+      const payload = {
+        projectId: editingProjectId,
+        year: document.getElementById('budgetYearInput').value.trim(),
+        yearType: document.getElementById('budgetFiscalTypeInput').value,
+        budget: Number(document.getElementById('budgetAmountInput').value) || 0,
+        shortName: document.getElementById('budgetShortNameInput').value.trim(),
+        approvalDocNumber: document.getElementById('budgetApprovalDocInput').value.trim(),
+        principal: document.getElementById('budgetPrincipalInput').value.trim(),
+        workPlan: document.getElementById('budgetWorkPlanInput').value.trim(),
+        coEditors: document.getElementById('budgetCoEditorsInput').value.trim(),
+        viewers: document.getElementById('budgetViewersInput').value.trim()
+      };
+
+      setButtonLoading(btn, true, '儲存中...');
+      callServer('apiSaveProject', [payload], function (data, msg) {
+        if (data.defaultPrincipal !== undefined) {
+          state.defaultPrincipal = data.defaultPrincipal || '';
+        } else if (payload.principal) {
+          state.defaultPrincipal = payload.principal;
+        }
+        state.projects = data.projects || [];
+        state.activeProjectId = data.saved.projectId;
+        renderProjectSelect();
+        renderDashboard(data.dashboard);
+        closeModal('budgetModal');
+        showToast(msg, 'success');
+      }, function () {
+        setButtonLoading(btn, false);
+      });
+    });
+
+    document.getElementById('btnExportDetail').addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!state.activeProjectId) {
+        showToast('請先選擇補助專案。', 'error');
+        return;
+      }
+      const btn = this;
+      setButtonLoading(btn, true, '產出支出明細表中...');
+      callServer('apiExportDetailReportDoc', [state.activeProjectId], function (data, msg) {
+        showExportResult(data, msg);
+      }, function () {
+        setButtonLoading(btn, false);
+      });
+    });
+
+    document.getElementById('btnExportSettlement').addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!state.activeProjectId) {
+        showToast('請先選擇補助專案。', 'error');
+        return;
+      }
+      const btn = this;
+      setButtonLoading(btn, true, '產出結報表中...');
+      callServer('apiExportStatementReportDoc', [state.activeProjectId], function (data, msg) {
+        showExportResult(data, msg);
+      }, function () {
+        setButtonLoading(btn, false);
+      });
+    });
+
+    document.getElementById('imageFileInput').addEventListener('change', async function (e) {
+      const file = e.target.files && e.target.files[0];
+      const confirmBtn = document.getElementById('btnConfirmUploadImage');
+      if (!file) {
+        imageModalState.stagedFile = null;
+        confirmBtn.disabled = true;
+        return;
+      }
+      try {
+        const compressed = await compressImageFile(file);
+        imageModalState.stagedFile = compressed;
+        renderImageModalPreview(compressed.previewDataUrl, '');
+        confirmBtn.disabled = false;
+      } catch (err) {
+        showAlertModal(err.message || '圖片處理失敗', '圖片格式錯誤', 'error');
+      }
+    });
+
+    document.getElementById('btnConfirmUploadImage').addEventListener('click', function () {
+      const ctx = imageModalState.context;
+      const staged = imageModalState.stagedFile;
+      if (!ctx || !staged) return;
+      const btn = this;
+
+      if (ctx.mode === 'create' && ctx.tr) {
+        ctx.tr._pendingImage = staged;
+        updateRowImageButtonUI(ctx.tr);
+        closeModal('imageModal');
+        showToast('已暫存品項圖檔，送出請購單時將自動上傳歸檔', 'info');
+        return;
+      }
+
+      setButtonLoading(btn, true, '上傳中...');
+      callServer('apiUploadItemImage', [{
+        projectId: state.activeProjectId,
+        requisitionId: ctx.requisitionId,
+        itemIndex: ctx.itemIndex,
+        itemName: ctx.itemName,
+        fileName: staged.fileName,
+        mimeType: staged.mimeType,
+        base64Data: staged.base64Data
+      }], function (data, msg) {
+        if (ctx.tr && data.uploaded) {
+          ctx.tr._imageUrl = data.uploaded.viewUrl;
+          updateRowImageButtonUI(ctx.tr);
+        }
+        if (data.uploaded) {
+          ctx.imageUrl = data.uploaded.viewUrl;
+          renderImageModalPreview(data.uploaded.thumbnailUrl, data.uploaded.viewUrl);
+        }
+        if (data.dashboard) {
+          renderDashboard(data.dashboard);
+        }
+        showToast(msg, 'success');
+      }, function () {
+        setButtonLoading(btn, false);
+      });
+    });
+
+    document.getElementById('btnConfirmDuplicate').addEventListener('click', function () {
+      const req = state.duplicatingReq;
+      if (!req) return;
+      const targetProjectId = document.getElementById('duplicateTargetProjectSelect').value;
+      if (!targetProjectId) {
+        showToast('請選擇目標專案。', 'error');
+        return;
+      }
+
+      const btn = this;
+      setButtonLoading(btn, true, '複製中...');
+      callServer('apiDuplicateRequisition', [req.requisitionId, targetProjectId], async function (data) {
+        closeModal('duplicateModal');
+        state.duplicatingReq = null;
+        if (data.units) renderUnitOptions(data.units);
+
+        const dup = data.duplicated || {};
+        if (!dup.isCrossProject) {
+          if (data.dashboard) renderDashboard(data.dashboard);
+          showToast('已複製為新請購單（新編號：' + dup.newRequisitionId + '）', 'success');
+        } else {
+          const targetProj = (state.projects || []).find(function (p) { return p.projectId === targetProjectId; });
+          const targetTitle = targetProj ? formatProjectTitle(targetProj) : targetProjectId;
+          const switchNow = await showCustomDialog({
+            mode: 'confirm',
+            type: 'success',
+            title: '跨專案複製成功',
+            message: '已成功將請購單複製至「' + targetTitle + '」！\n新請購單編號：' + dup.newRequisitionId,
+            confirmText: '立即切換至該專案',
+            cancelText: '留在目前專案'
+          });
+          if (switchNow) {
+            state.activeProjectId = targetProjectId;
+            renderProjectSelect();
+            callServer('apiGetProjectDashboard', [targetProjectId], function (dash) {
+              renderDashboard(dash);
+            });
+          }
+        }
+      }, function () {
+        setButtonLoading(btn, false);
+      });
+    });
+
+    document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        closeModal(btn.getAttribute('data-close-modal'));
+      });
+    });
+
+    document.getElementById('btnToggleProjectClose').addEventListener('click', async function () {
+      if (!state.activeProjectId || !state.dashboard || !isCurrentProjectOwner()) return;
+      const isClosed = isCurrentProjectClosed();
+      const nextStatus = isClosed ? '開啟' : '已結案';
+      const title = formatProjectTitle(state.dashboard);
+      let confirmMsg = '';
+      if (nextStatus === '已結案') {
+        const unarchivedCount = (state.dashboard.requisitions || []).filter(function (r) {
+          return !r.isArchived && r.status !== '已封存';
+        }).length;
+        confirmMsg = '確定要將專案「' + title + '」設為「已結案」嗎？\n結案後所有單據與經費將鎖定為唯讀狀態。';
+        if (unarchivedCount > 0) {
+          confirmMsg += '\n\n⚠️ 注意：目前尚有 ' + unarchivedCount + ' 筆請購單尚未封存。';
+        }
+      } else {
+        confirmMsg = '確定要重新開啟專案「' + title + '」嗎？\n開啟後將恢復新增、修改與核銷編輯權限。';
+      }
+
+      const ok = await showConfirmModal(
+        confirmMsg,
+        nextStatus === '已結案' ? '確認專案結案' : '確認重新開啟專案',
+        nextStatus === '已結案' ? '確認結案' : '重新開啟',
+        false
+      );
+      if (!ok) return;
+
+      const btn = this;
+      setButtonLoading(btn, true, '處理中...');
+      callServer('apiToggleProjectCloseStatus', [state.activeProjectId, nextStatus], function (data, msg) {
+        state.projects = data.projects || [];
+        renderProjectSelect();
+        renderDashboard(data.dashboard);
+        showToast(msg, 'success');
+      }, function () {
+        setButtonLoading(btn, false);
+      });
+    });
+
+    document.getElementById('btnAccountPermission').addEventListener('click', openAccountPermissionModal);
+    document.getElementById('permProjectSelect').addEventListener('change', renderPermSelectedProjectDetails);
+
+    function handleAddPermViewers() {
+      const proj = getSelectedPermProject();
+      if (!proj) return;
+      const input = document.getElementById('permAddViewerInput');
+      const newIds = parseClientAccountIds(input.value).filter(function (id) {
+        return id !== proj.creator && id !== state.currentUserId;
+      });
+      if (newIds.length === 0) {
+        showToast('請輸入有效的同事機關帳號 ID（不含網域，且不可為建立者本人）。', 'error');
+        return;
+      }
+      const merged = (proj.viewerList || []).slice();
+      newIds.forEach(function (id) {
+        if (merged.indexOf(id) === -1) merged.push(id);
+      });
+      input.value = '';
+      savePermViewers(proj.projectId, merged, document.getElementById('btnPermAddViewer'));
+    }
+
+    document.getElementById('btnPermAddViewer').addEventListener('click', handleAddPermViewers);
+    document.getElementById('permAddViewerInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleAddPermViewers();
+      }
+    });
+
+    document.getElementById('btnPermRequestTransfer').addEventListener('click', async function () {
+      const proj = getSelectedPermProject();
+      if (!proj) return;
+      const input = document.getElementById('permTransferTargetInput');
+      const parsed = parseClientAccountIds(input.value);
+      const targetId = parsed[0] || '';
+      if (!targetId) {
+        showToast('請輸入接收人機關帳號 ID（不含網域）。', 'error');
+        return;
+      }
+      if (targetId === state.currentUserId || targetId === proj.creator) {
+        showToast('無法將專案擁有權轉移給自己。', 'error');
+        return;
+      }
+      const title = formatProjectTitle(proj);
+      const ok = await showConfirmModal(
+        '確定要將專案「' + title + '」的擁有權轉移給「' + targetId + '」嗎？\n\n送出後須待對方登入並點擊同意，擁有權才會正式移轉；在此之前您仍保有完整管理權。',
+        '確認發起擁有權轉移',
+        '送出轉移邀請',
+        false
+      );
+      if (!ok) return;
+
+      const btn = this;
+      setButtonLoading(btn, true, '送出中...');
+      callServer('apiRequestOwnershipTransfer', [proj.projectId, targetId], function (data, msg) {
+        state.projects = data.projects || [];
+        renderPermSelectedProjectDetails();
+        showToast(msg, 'success');
+      }, function () {
+        setButtonLoading(btn, false);
+      });
+    });
+
+    document.getElementById('btnPermCancelTransfer').addEventListener('click', async function () {
+      const proj = getSelectedPermProject();
+      if (!proj) return;
+      const ok = await showConfirmModal(
+        '確定要取消對「' + (proj.pendingTransferTo || '') + '」的擁有權轉移邀請嗎？',
+        '確認取消轉移邀請',
+        '取消邀請',
+        false
+      );
+      if (!ok) return;
+
+      const btn = this;
+      setButtonLoading(btn, true, '取消中...');
+      callServer('apiCancelOwnershipTransfer', [proj.projectId], function (data, msg) {
+        state.projects = data.projects || [];
+        renderPermSelectedProjectDetails();
+        showToast(msg, 'info');
+      }, function () {
+        setButtonLoading(btn, false);
+      });
+    });
+  });
+})();
+</script>
