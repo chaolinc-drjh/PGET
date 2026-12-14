@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>請購與核銷管理系統 PGET - 首次登入與權限授權說明</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+        }
+
+        /* 紅色操作重點標示框動畫 */
+        @keyframes pulse-border {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5);
+            }
+            50% {
+                box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+            }
+        }
+
+        .highlight-box {
+            border: 3px solid #ef4444;
+            border-radius: 8px;
+            position: relative;
+            animation: pulse-border 2.2s infinite;
+        }
+
+        .highlight-tag {
+            background-color: #ef4444;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            white-space: nowrap;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            letter-spacing: 0.03em;
+        }
+
+        /* 列印與另存 PDF 專用樣式優化 */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+            }
+            .step-card {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: none !important;
+                margin-bottom: 1.5rem !important;
+            }
+            .highlight-box {
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- 頂部工具列 (列印時自動隱藏) -->
+    <div class="no-print sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-sm text-slate-600 font-medium">
+                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-xs">i</span>
+                <span>本文件已完成帳號與網址去敏處理，可直接轉發同仁使用</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <button onclick="copyPlainText()" id="copyBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">
+                    <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                    </svg>
+                    <span>複製純文字說明</span>
+                </button>
+                <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                    </svg>
+                    <span>列印 / 另存 PDF</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 複製成功提示訊息框 (取代 alert) -->
+    <div id="toastMessage" class="no-print fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium">
+        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+        </svg>
+        <span>已複製純文字操作說明至剪貼簿！</span>
+    </div>
+
+    <!-- 主文件容器 -->
+    <main class="print-container max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+
+        <!-- 文件頁首標題區塊 -->
+        <header class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8 mb-8 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-500"></div>
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold tracking-wide mb-3 border border-blue-100">
+                        <span>操作指引手冊</span>
+                        <span>•</span>
+                        <span>首次啟用必讀</span>
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-snug">
+                        「請購與核銷管理系統 PGET」<br class="sm:hidden"><br>  
+						　　　　　　首次登入與權限授權說明
+                    </h1>
+                    <p class="mt-3 text-slate-600 text-sm sm:text-base leading-relaxed max-w-3xl">
+                        首次啟用本系統時，Google 帳戶會跳出安全性與雲端資料存取權限確認視窗。此為內部開發系統正常之安全驗證程序，請依照下方<strong>四個圖文步驟</strong>完成授權，即可自動產出表單與核銷文件。
+                    </p>
+                </div>
+                <div class="shrink-0 bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 space-y-1.5">
+                    <div class="font-bold text-slate-800 text-sm mb-1">系統啟用摘要</div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                        <span>適用對象：全體教職員／行政同仁</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span>授權次數：僅首次登入需設定一次</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        <span>預估時間：約 30 秒完成</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 步驟列表 -->
+        <div class="space-y-8">
+
+            <!-- ==================== 步驟一 ==================== -->
+            <section class="step-card bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <!-- 左側文字說明 -->
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="flex items-center gap-3">
+                            <span class="flex items-center justify-center w-9 h-9 rounded-xl bg-blue-600 text-white font-black text-lg shadow-sm">1</span>
+                            <h2 class="text-xl font-bold text-slate-900">啟動權限審查</h2>
+                        </div>
+                        <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                            開啟系統後，畫面會彈出 <span class="font-semibold text-slate-800">「請購與核銷管理系統PGET <span class="text-red-600">(Unverified)</span>」</span> 的提示視窗。這表示此系統為單位內部自行開發之 Google Apps Script 專案，尚未上架至公開商店，請安心繼續操作。
+                        </p>
+                        <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-4 space-y-2">
+                            <div class="text-xs font-bold text-blue-800 uppercase tracking-wider">操作重點</div>
+                            <ul class="text-sm text-slate-700 space-y-1.5 list-disc list-inside">
+                                <li>直接點擊視窗右下角的藍色按鈕 <strong class="text-blue-700">「REVIEW PERMISSIONS」</strong>（審查權限）。</li>
+                                <li>瀏覽器隨即會開啟 Google 帳戶登入與授權的新視窗。</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 右側去敏模擬畫面 (圖一) -->
+                    <div class="lg:col-span-7">
+                        <div class="rounded-xl border border-slate-300 bg-white shadow-md overflow-hidden select-none">
+                            <!-- 模擬 Google Apps Script 白底授權視窗 -->
+                            <div class="p-6 sm:p-8 bg-white">
+                                <!-- Google Apps Script Logo -->
+                                <div class="flex items-center gap-1.5 mb-6 text-xl font-medium tracking-tight">
+                                    <span class="font-bold">
+                                        <span class="text-[#4285F4]">G</span><span class="text-[#EA4335]">o</span><span class="text-[#FBBC05]">o</span><span class="text-[#4285F4]">g</span><span class="text-[#34A853]">l</span><span class="text-[#EA4335]">e</span>
+                                    </span>
+                                    <span class="text-slate-600 font-normal">Apps Script</span>
+                                </div>
+
+                                <!-- 視窗標題 -->
+                                <div class="text-xl sm:text-2xl font-normal text-slate-900 mb-5 leading-snug">
+                                    請購與核銷管理系統PGET <span class="text-[#d93025] font-medium">(Unverified)</span>
+                                </div>
+
+                                <div class="border-t border-slate-200 my-4"></div>
+
+                                <p class="text-sm text-slate-700 leading-relaxed mb-5">
+                                    請購與核銷管理系統PGET needs your permission to access your data on Google.
+                                </p>
+
+                                <div class="border-t border-slate-200 my-4"></div>
+
+                                <!-- 黃色警告三角形提示 -->
+                                <div class="flex items-start gap-4 py-2">
+                                    <svg class="w-7 h-7 text-[#fbbc04] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/>
+                                    </svg>
+                                    <p class="text-sm text-slate-700 leading-relaxed">
+                                        When reviewing permissions, consider whether you trust <strong class="font-bold text-slate-900">請購與核銷管理系統PGET</strong>.
+                                    </p>
+                                </div>
+
+                                <div class="border-t border-slate-200 my-5"></div>
+
+                                <!-- 按鈕列與紅色標示框 -->
+                                <div class="flex items-center justify-end gap-5 pt-1">
+                                    <span class="text-xs sm:text-sm font-medium text-[#1a73e8] tracking-wider px-3 py-2">CANCEL</span>
+                                    
+                                    <!-- 紅色高亮標示框 -->
+                                    <div class="highlight-box p-1 bg-red-50/40">
+                                        <div class="absolute -top-7 right-0 flex items-center gap-1">
+                                            <span class="highlight-tag">👇 點擊此處</span>
+                                        </div>
+                                        <div class="bg-[#4285f4] text-white text-xs sm:text-sm font-medium tracking-wider px-5 py-2.5 rounded shadow">
+                                            REVIEW PERMISSIONS
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-center text-xs text-slate-400 mt-2">圖 1：Google Apps Script 權限審查提示畫面（示意圖）</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 步驟二 ==================== -->
+            <section class="step-card bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <!-- 左側文字說明 -->
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="flex items-center gap-3">
+                            <span class="flex items-center justify-center w-9 h-9 rounded-xl bg-blue-600 text-white font-black text-lg shadow-sm">2</span>
+                            <h2 class="text-xl font-bold text-slate-900">確認登入的 Google 帳戶</h2>
+                        </div>
+                        <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                            進入「使用 Google 帳戶登入」視窗後，畫面會顯示系統即將存取的個人基本資訊（電子郵件地址）。請務必確認目前登入的是您的<strong class="text-slate-800">公務／學校專用信箱</strong>。
+                        </p>
+                        <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-4 space-y-2">
+                            <div class="text-xs font-bold text-blue-800 uppercase tracking-wider">操作重點</div>
+                            <ul class="text-sm text-slate-700 space-y-1.5 list-disc list-inside">
+                                <li>若顯示為私人 Gmail，請點擊帳號膠囊切換為單位信箱（如 <code class="bg-white px-1.5 py-0.5 rounded text-xs border border-slate-200">teacher01@school.edu.tw</code>）。</li>
+                                <li>確認無誤後，點擊右下角的 <strong class="text-blue-700">「繼續」</strong> 按鈕。</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 右側去敏模擬畫面 (圖二) -->
+                    <div class="lg:col-span-7">
+                        <div class="rounded-xl border border-slate-700 bg-[#1f1f1f] shadow-lg overflow-hidden select-none text-[#e3e3e3]">
+                            <!-- 模擬瀏覽器網址列 (已去敏) -->
+                            <div class="bg-[#2b2b2b] px-3 py-2 flex items-center gap-2 border-b border-slate-700">
+                                <div class="flex gap-1.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                                </div>
+                                <div class="flex-1 bg-[#1b1b1b] text-slate-400 text-xs px-3 py-1 rounded-full flex items-center gap-1.5 truncate">
+                                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                                    </svg>
+                                    <span class="truncate">accounts.google.com/signin/oauth/... (已去敏)</span>
+                                </div>
+                            </div>
+
+                            <!-- 模擬 Google OAuth 登入卡片 -->
+                            <div class="p-5 sm:p-7">
+                                <div class="bg-[#131314] border border-[#333537] rounded-2xl p-5 sm:p-6">
+                                    <!-- 頂部 Google 標誌 -->
+                                    <div class="flex items-center gap-2.5 pb-4 mb-5 border-b border-[#333537] text-xs text-[#c4c7c5]">
+                                        <svg class="w-4 h-4" viewBox="0 0 24 24">
+                                            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                                            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                                        </svg>
+                                        <span>使用 Google 帳戶登入</span>
+                                    </div>
+
+                                    <!-- 標題 -->
+                                    <h3 class="text-xl sm:text-2xl font-normal text-[#e3e3e3] mb-4 leading-snug">
+                                        登入「請購與核銷管理系統 PGET」
+                                    </h3>
+
+                                    <!-- 去敏帳號膠囊 -->
+                                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#5e5e5e] bg-[#1e1f20] text-xs mb-6">
+                                        <span class="w-5 h-5 rounded-full bg-[#1a73e8] text-white flex items-center justify-center font-bold text-[10px]">王</span>
+                                        <span class="text-[#e3e3e3]">teacher01@school.edu.tw</span>
+                                        <span class="text-[#c4c7c5] text-[10px]">▼</span>
+                                    </div>
+
+                                    <div class="text-sm text-[#e3e3e3] mb-3">您將共用以下個人資訊</div>
+
+                                    <!-- 信箱資訊列 -->
+                                    <div class="flex items-center gap-3 mb-5">
+                                        <svg class="w-5 h-5 text-[#c4c7c5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                                        </svg>
+                                        <div>
+                                            <div class="text-sm text-[#e3e3e3]">teacher01@school.edu.tw</div>
+                                            <div class="text-xs text-[#9aa0a6]">電子郵件地址</div>
+                                        </div>
+                                    </div>
+
+                                    <!-- 底部按鈕列 -->
+                                    <div class="grid grid-cols-2 gap-3 pt-2 items-center">
+                                        <div class="text-center py-2.5 rounded-full border border-[#5e5e5e] text-[#a8c7fa] text-xs sm:text-sm font-medium">
+                                            取消
+                                        </div>
+                                        <!-- 紅色高亮標示框 -->
+                                        <div class="highlight-box p-1 bg-red-500/10">
+                                            <div class="absolute -top-7 right-2">
+                                                <span class="highlight-tag">👇 點擊繼續</span>
+                                            </div>
+                                            <div class="text-center py-2 rounded-full border border-[#8ab4f8] bg-[#1e293b] text-[#a8c7fa] text-xs sm:text-sm font-bold">
+                                                繼續
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-center text-xs text-slate-400 mt-2">圖 2：確認登入帳號與基本資訊共用畫面（已去敏示意圖）</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 步驟三 ==================== -->
+            <section class="step-card bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <!-- 左側文字說明 -->
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="flex items-center gap-3">
+                            <span class="flex items-center justify-center w-9 h-9 rounded-xl bg-red-600 text-white font-black text-lg shadow-sm">3</span>
+                            <h2 class="text-xl font-bold text-slate-900">勾選「全選」所有必要權限</h2>
+                        </div>
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-50 text-red-700 text-xs font-bold border border-red-200">
+                            <span>⚠️ 最關鍵步驟：務必全部打勾</span>
+                        </div>
+                        <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                            為了讓系統自動幫您產生請購單、核銷表單並歸檔至雲端硬碟，必須完整開放雲端硬碟、Google 文件與試算表的讀寫權限。
+                        </p>
+                        <div class="bg-red-50/60 border border-red-100 rounded-xl p-4 space-y-2">
+                            <div class="text-xs font-bold text-red-800 uppercase tracking-wider">操作重點</div>
+                            <ul class="text-sm text-slate-700 space-y-1.5 list-disc list-inside">
+                                <li>點擊最上方的 <strong class="text-red-700">「全選」</strong> 核取方塊。</li>
+                                <li>確認下方<strong>雲端硬碟、文件、試算表</strong>三個核取方塊都已出現藍底打勾圖示（預設未勾選，請務必點擊）。</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 右側去敏模擬畫面 (圖三) -->
+                    <div class="lg:col-span-7">
+                        <div class="rounded-xl border border-slate-700 bg-[#1f1f1f] shadow-lg overflow-hidden select-none text-[#e3e3e3]">
+                            <div class="p-5 sm:p-7">
+                                <div class="bg-[#131314] border border-[#333537] rounded-2xl p-5 sm:p-6">
+                                    <div class="text-sm sm:text-base text-[#e3e3e3] mb-4 leading-relaxed">
+                                        選取要讓「請購與核銷管理系統PGET」存取的範圍
+                                    </div>
+
+                                    <!-- 紅色高亮框框住「全選」與三個權限項目 -->
+                                    <div class="highlight-box p-3 sm:p-4 bg-red-500/10">
+                                        <div class="absolute -top-3.5 right-3">
+                                            <span class="highlight-tag">✅ 務必勾選「全選」</span>
+                                        </div>
+
+                                        <!-- 全選列 -->
+                                        <div class="flex items-center gap-3.5 pb-3.5 mb-3.5 border-b border-[#333537]">
+                                            <div class="w-4 h-4 rounded bg-[#a8c7fa] flex items-center justify-center text-[#041e49] font-bold text-xs shrink-0">✓</div>
+                                            <span class="text-sm font-medium text-[#e3e3e3]">全選</span>
+                                        </div>
+
+                                        <!-- 項目 1：Google 雲端硬碟 -->
+                                        <div class="flex items-start justify-between gap-3 pb-3.5 mb-3.5 border-b border-[#333537]">
+                                            <div class="flex items-start gap-3">
+                                                <!-- Drive Icon -->
+                                                <svg class="w-5 h-5 shrink-0 mt-0.5" viewBox="0 0 24 24">
+                                                    <path fill="#0F9D58" d="M7.71 3.5L1.15 15l3.43 6 6.55-11.5z"/>
+                                                    <path fill="#FFCD40" d="M16.29 3.5H7.71l6.58 11.5h8.56z"/>
+                                                    <path fill="#4285F4" d="M22.85 15H9.43l-3.43 6h13.42z"/>
+                                                </svg>
+                                                <p class="text-xs sm:text-sm text-[#e3e3e3] leading-relaxed">
+                                                    查看、編輯、建立及刪除您的所有 Google 雲端硬碟檔案。<span class="text-[#a8c7fa] underline">查看存取權詳細資料</span>
+                                                </p>
+                                            </div>
+                                            <div class="w-4 h-4 rounded bg-[#a8c7fa] flex items-center justify-center text-[#041e49] font-bold text-xs shrink-0 mt-1">✓</div>
+                                        </div>
+
+                                        <!-- 項目 2：Google 文件 -->
+                                        <div class="flex items-start justify-between gap-3 pb-3.5 mb-3.5 border-b border-[#333537]">
+                                            <div class="flex items-start gap-3">
+                                                <!-- Docs Icon -->
+                                                <svg class="w-5 h-5 shrink-0 mt-0.5" viewBox="0 0 24 24">
+                                                    <path fill="#4285F4" d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6z"/>
+                                                    <path fill="#A1C2FA" d="M14 2v6h6"/>
+                                                    <path fill="#FFF" d="M8 13h8v1.5H8zm0 3h5v1.5H8zm0-6h8v1.5H8z"/>
+                                                </svg>
+                                                <p class="text-xs sm:text-sm text-[#e3e3e3] leading-relaxed">
+                                                    查看、編輯、建立及刪除您的所有 Google 文件檔案。<span class="text-[#a8c7fa] underline">查看存取權詳細資料</span>
+                                                </p>
+                                            </div>
+                                            <div class="w-4 h-4 rounded bg-[#a8c7fa] flex items-center justify-center text-[#041e49] font-bold text-xs shrink-0 mt-1">✓</div>
+                                        </div>
+
+                                        <!-- 項目 3：Google 試算表 -->
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="flex items-start gap-3">
+                                                <!-- Sheets Icon -->
+                                                <svg class="w-5 h-5 shrink-0 mt-0.5" viewBox="0 0 24 24">
+                                                    <path fill="#0F9D58" d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6z"/>
+                                                    <path fill="#87CEAC" d="M14 2v6h6"/>
+                                                    <path fill="#FFF" d="M8 11h8v6H8zm1.5 1.5v1h2v-1h-2zm3 0v1h2v-1h-2zm-3 2v1h2v-1h-2zm3 0v1h2v-1h-2z"/>
+                                                </svg>
+                                                <p class="text-xs sm:text-sm text-[#e3e3e3] leading-relaxed">
+                                                    查看、編輯、建立及刪除您的所有 Google 試算表檔案。<span class="text-[#a8c7fa] underline">查看存取權詳細資料</span>
+                                                </p>
+                                            </div>
+                                            <div class="w-4 h-4 rounded bg-[#a8c7fa] flex items-center justify-center text-[#041e49] font-bold text-xs shrink-0 mt-1">✓</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-center text-xs text-slate-400 mt-2">圖 3：勾選「全選」以完整授權三項 Google 服務存取範圍（示意圖）</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 步驟四 ==================== -->
+            <section class="step-card bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <!-- 左側文字說明 -->
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="flex items-center gap-3">
+                            <span class="flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-600 text-white font-black text-lg shadow-sm">4</span>
+                            <h2 class="text-xl font-bold text-slate-900">捲動至底部並完成授權</h2>
+                        </div>
+                        <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                            確認四個方塊皆已打勾後，將頁面往下捲動到底部，會看到「確認您信任『請購與核銷管理系統PGET』應用程式」的說明區塊。
+                        </p>
+                        <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-4 space-y-2">
+                            <div class="text-xs font-bold text-emerald-800 uppercase tracking-wider">操作重點</div>
+                            <ul class="text-sm text-slate-700 space-y-1.5 list-disc list-inside">
+                                <li>點擊頁面最右下角的 <strong class="text-emerald-700">「繼續」</strong> 按鈕。</li>
+                                <li>授權視窗將自動關閉並跳轉回系統主畫面，即代表首次啟用設定完成！</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 右側去敏模擬畫面 (圖四) -->
+                    <div class="lg:col-span-7">
+                        <div class="rounded-xl border border-slate-700 bg-[#1f1f1f] shadow-lg overflow-hidden select-none text-[#e3e3e3]">
+                            <div class="p-5 sm:p-7">
+                                <div class="bg-[#131314] border border-[#333537] rounded-2xl p-5 sm:p-6">
+                                    <div class="text-base sm:text-lg text-[#e3e3e3] mb-4 leading-snug">
+                                        確認您信任「請購與核銷管理系統PGET」應用程式
+                                    </div>
+
+                                    <!-- 藍色資訊橫幅 -->
+                                    <div class="bg-[#0842a0] rounded-xl p-3.5 sm:p-4 flex items-start gap-3 mb-4">
+                                        <span class="w-5 h-5 rounded-full bg-[#a8c7fa] text-[#041e49] flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">i</span>
+                                        <p class="text-xs sm:text-sm text-[#d3e3fd] underline leading-relaxed">
+                                            瞭解為何看不到「請購與核銷管理系統PGET」的《隱私權政策》或《服務條款》連結
+                                        </p>
+                                    </div>
+
+                                    <div class="space-y-2 text-xs text-[#c4c7c5] leading-relaxed mb-6">
+                                        <p>您隨時可以前往 <span class="text-[#a8c7fa]">Google 帳戶</span>變更相關設定。</p>
+                                        <p>瞭解 Google 如何協助您<span class="text-[#a8c7fa]">安全地分享資料</span>。</p>
+                                    </div>
+
+                                    <!-- 底部按鈕列 -->
+                                    <div class="grid grid-cols-2 gap-3 pt-1 items-center">
+                                        <div class="text-center py-2.5 rounded-full border border-[#5e5e5e] text-[#a8c7fa] text-xs sm:text-sm font-medium">
+                                            取消
+                                        </div>
+                                        <!-- 紅色高亮標示框 -->
+                                        <div class="highlight-box p-1 bg-red-500/10">
+                                            <div class="absolute -top-7 right-1">
+                                                <span class="highlight-tag">🎉 點擊完成授權</span>
+                                            </div>
+                                            <div class="text-center py-2 rounded-full border border-[#8ab4f8] bg-[#1e293b] text-[#a8c7fa] text-xs sm:text-sm font-bold">
+                                                繼續
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-center text-xs text-slate-400 mt-2">圖 4：頁面底部最終信任確認與完成授權按鈕（示意圖）</p>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- 常見問題排解 (FAQ) -->
+        <footer class="step-card mt-8 bg-amber-50/80 border border-amber-200/90 rounded-2xl p-6 sm:p-8">
+            <div class="flex items-start gap-3.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold text-lg shrink-0">?</div>
+                <div class="space-y-2">
+                    <h3 class="text-lg font-bold text-amber-950">常見問題排解：若忘記勾選「全選」就按繼續怎麼辦？</h3>
+                    <p class="text-sm text-amber-900/90 leading-relaxed">
+                        如果在步驟三未勾選「全選」（或漏勾其中一項）就直接點擊繼續，系統將會因為權限不足，導致無法自動建立請購單或存取雲端資料夾。
+                    </p>
+                    <p class="text-sm font-semibold text-amber-950 leading-relaxed">
+                        👉 解決方式：只需按鍵盤 <kbd class="px-1.5 py-0.5 bg-white border border-amber-300 rounded text-xs">F5</kbd> 重新整理系統網頁，並再次執行上述步驟，於步驟三確實勾選「全選」即可恢復正常！
+                    </p>
+                </div>
+            </div>
+        </footer>
+
+    </main>
+
+    <script>
+        /**
+         * 複製純文字版本的操作說明至剪貼簿
+         * 使用 document.execCommand('copy') 確保在各類嵌入環境都能正常運作
+         */
+        function copyPlainText() {
+            const plainText = `【「請購與核銷管理系統 PGET」首次登入與權限授權說明】
+
+首次啟用系統時，Google 帳戶會跳出安全性與資料存取權限確認視窗。請依照以下四個步驟完成授權，即可正常使用系統功能：
+
+■ 步驟一：啟動權限審查
+當畫面跳出「請購與核銷管理系統PGET (Unverified)」的提示視窗時，請直接點擊右下角的藍色按鈕「REVIEW PERMISSIONS」（審查權限）。
+
+■ 步驟二：確認登入的 Google 帳戶
+進入「使用 Google 帳戶登入」畫面後，確認目前顯示的帳號為您的公務／學校信箱，接著點擊右下角的「繼續」按鈕。
+
+■ 步驟三：勾選「全選」所有必要權限（最關鍵！）
+進入權限範圍清單後，請務必勾選最上方的「全選」核取方塊，確保「Google 雲端硬碟、Google 文件、Google 試算表」三個項目皆已打勾。
+
+■ 步驟四：捲動至底部並完成授權
+確認所有項目皆已打勾後，將頁面往下捲動到底部，點擊右下角的「繼續」按鈕。授權視窗自動關閉並返回系統主畫面，即代表首次啟用設定完成。
+
+※ 常見問題排解：若在步驟三未勾選「全選」就按繼續，系統將因權限不足而無法自動產出表單；此時只要重新整理網頁並再次執行上述步驟，將權限完整勾選即可。`;
+
+            const textArea = document.createElement("textarea");
+            textArea.value = plainText;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.select();
+
+            try {
+                document.execCommand("copy");
+                showToast();
+            } catch (err) {
+                console.error("複製失敗:", err);
+            } finally {
+                document.body.removeChild(textArea);
+            }
+        }
+
+        /**
+         * 顯示右下角提示訊息
+         */
+        function showToast() {
+            const toast = document.getElementById("toastMessage");
+            toast.classList.remove("translate-y-20", "opacity-0");
+            toast.classList.add("translate-y-0", "opacity-100");
+
+            setTimeout(() => {
+                toast.classList.remove("translate-y-0", "opacity-100");
+                toast.classList.add("translate-y-20", "opacity-0");
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
