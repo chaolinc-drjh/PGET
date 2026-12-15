@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>年度固定補助經費管理系統 — 完整操作手冊與去敏填寫範例（使用者分享版）</title>
+  <style>
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-dark-ui: #131826;
+      --bg-dark-panel: #1a2234;
+      --bg-dark-input: #141b2b;
+      --border-dark: #334155;
+      --text-light: #e2e8f0;
+      --text-muted-dark: #94a3b8;
+      /* 顯眼輸入文字色彩 */
+      --input-highlight: #fde047; /* 亮金黃色，極高對比 */
+      --input-highlight-cyan: #38bdf8; /* 亮天藍色 */
+      --input-highlight-emerald: #34d399; /* 亮翠綠色 */
+      --primary: #2563eb;
+      --border-light: #e2e8f0;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.65;
+    }
+
+    /* 頂部導覽列 */
+    .header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      padding: 28px 24px;
+      border-bottom: 4px solid #3b82f6;
+    }
+    .header-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    .badge-top {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .header h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+      letter-spacing: 0.5px;
+    }
+    .header p {
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 14.5px;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 28px auto 64px;
+      padding: 0 20px;
+    }
+
+    /* 目錄快速跳轉 */
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+      background: #fff;
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .toc a {
+      text-decoration: none;
+      color: #1e40af;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .toc a:hover {
+      background: #2563eb;
+      color: #fff;
+    }
+
+    /* 區塊卡片 */
+    .section-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 16px;
+      padding: 28px 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+    @media (max-width: 768px) {
+      .section-card { padding: 20px 16px; }
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 2px solid #f1f5f9;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+    }
+    .section-title {
+      margin: 0;
+      font-size: 20px;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .mode-pill {
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+    .pill-top { background: #e0e7ff; color: #3730a3; }
+    .pill-project { background: #f3e8ff; color: #6b21a8; }
+    .pill-kpi { background: #ffedd5; color: #c2410c; }
+    .pill-create { background: #dbeafe; color: #1d4ed8; }
+    .pill-edit { background: #fef3c7; color: #b45309; }
+    .pill-view { background: #d1fae5; color: #065f46; }
+
+    .legend-tip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fefce8;
+      border: 1px solid #fde047;
+      color: #854d0e;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      margin-bottom: 18px;
+    }
+    .sample-swatch {
+      display: inline-block;
+      background: #141b2b;
+      color: var(--input-highlight);
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 5px;
+      border: 1px solid #475569;
+    }
+
+    /* 模擬系統深色介面外框 */
+    .mock-ui {
+      background: var(--bg-dark-ui);
+      color: var(--text-light);
+      border-radius: 14px;
+      padding: 20px;
+      border: 1px solid #1e293b;
+      margin-bottom: 22px;
+      overflow-x: auto;
+    }
+    .mock-panel {
+      background: var(--bg-dark-panel);
+      border: 1px solid #293548;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .mock-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .mock-grid-3 {
+      display: grid;
+      grid-template-columns: 1.15fr 1.6fr 1.1fr;
+      gap: 16px;
+    }
+    .mock-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 900px) {
+      .mock-grid-2, .mock-grid-3, .mock-grid-4 { grid-template-columns: 1fr; }
+    }
+
+    .field-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .field-label .req-star { color: #f87171; }
+    .field-hint {
+      font-size: 11.5px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+
+    /* 輸入框樣式：一般與顯眼範例文字 */
+    .mock-input {
+      width: 100%;
+      background: var(--bg-dark-input);
+      border: 1px solid #3b4963;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 14px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .mock-input:last-child { margin-bottom: 0; }
+
+    /* 灰底不可修改 */
+    .mock-input.readonly {
+      background: #1e2638;
+      border-color: #334155;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    /* 顯眼輸入文字樣式 */
+    .val-bright {
+      color: var(--input-highlight);
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .val-bright-cyan {
+      color: var(--input-highlight-cyan);
+      font-weight: 700;
+    }
+    .val-bright-green {
+      color: var(--input-highlight-emerald);
+      font-weight: 700;
+    }
+
+    /* 頂部列模擬 (圖 01) */
+    .topbar-mock {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .user-badge-mock {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .owner-badge-mock {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid #10b981;
+      color: #34d399;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .proj-select-mock {
+      background: #141b2b;
+      border: 1px solid #3b4963;
+      color: #fde047;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      min-width: 210px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* KPI 儀表板卡片模擬 (圖 A & B) */
+    .kpi-card {
+      background: #1a2234;
+      border: 1px solid #293548;
+      border-radius: 12px;
+      padding: 16px 18px;
+      position: relative;
+    }
+    .kpi-card.warn-zero {
+      background: linear-gradient(135deg, #2b1d14 0%, #1f1712 100%);
+      border-color: #9a3412;
+    }
+    .kpi-card.flip-back {
+      background: linear-gradient(135deg, #3b1d78 0%, #24134d 100%);
+      border-color: #7c3aed;
+    }
+    .kpi-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .kpi-amount {
+      font-size: 26px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .flip-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #f8fafc;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .report-btn-blue {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: #0284c7;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13.5px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+    .report-btn-white {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: #f8fafc;
+      color: #3b0764;
+      font-weight: 700;
+      font-size: 13.5px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      margin-top: 8px;
+    }
+
+    /* 明細列模擬 */
+    .item-row-grid {
+      display: grid;
+      grid-template-columns: 24px 1.4fr 0.75fr 1.1fr 1.5fr 0.85fr;
+      gap: 10px;
+      align-items: center;
+    }
+    @media (max-width: 960px) {
+      .item-row-grid { grid-template-columns: 1fr; }
+    }
+    .tag-est {
+      background: #fde68a;
+      color: #78350f;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 7px;
+      border-radius: 5px;
+      margin-right: 6px;
+      flex-shrink: 0;
+    }
+    .tag-inq {
+      background: #a7f3d0;
+      color: #064e3b;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 7px;
+      border-radius: 5px;
+      margin-right: 6px;
+      flex-shrink: 0;
+    }
+    .price-input-wrap {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .price-input-wrap:last-child { margin-bottom: 0; }
+
+    .mock-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #293548;
+      font-size: 13.5px;
+    }
+    .btn-mock-submit {
+      background: #4f46e5;
+      color: #fff;
+      font-weight: 700;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    .btn-mock-cancel {
+      background: #f8fafc;
+      color: #0f172a;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      margin-right: 8px;
+    }
+
+    /* 說明表格 */
+    table.guide-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      margin-top: 8px;
+    }
+    table.guide-table th {
+      background: #f8fafc;
+      color: #0f172a;
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 14px;
+      border: 1px solid #cbd5e1;
+    }
+    table.guide-table td {
+      padding: 11px 14px;
+      border: 1px solid #e2e8f0;
+      vertical-align: top;
+      color: #334155;
+    }
+    table.guide-table tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+    .req-badge {
+      display: inline-block;
+      background: #fee2e2;
+      color: #b91c1c;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .opt-badge {
+      display: inline-block;
+      background: #e2e8f0;
+      color: #475569;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* 圖形按鈕與編號徽章 */
+    .req-card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #293548;
+      margin-bottom: 12px;
+    }
+    .req-id-chip {
+      background: rgba(79, 70, 229, 0.25);
+      border: 1px solid #6366f1;
+      color: #a5b4fc;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .status-chip {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid #10b981;
+      color: #34d399;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+    .toolbar-box {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: #1a2234;
+      border: 1px solid #334155;
+      padding: 7px 12px;
+      border-radius: 10px;
+    }
+    .grp-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+    .ico-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      border: 1px solid transparent;
+      position: relative;
+    }
+    .ico-num {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+    /* 圖示啟用與禁用配色 */
+    .ico-blue { background: rgba(37, 99, 235, 0.22); border-color: #3b82f6; color: #60a5fa; }
+    .ico-green { background: rgba(16, 185, 129, 0.2); border-color: #10b981; color: #34d399; }
+    .ico-red { background: rgba(244, 63, 94, 0.2); border-color: #f43f5e; color: #fb7185; }
+    .ico-sky { background: rgba(14, 165, 233, 0.2); border-color: #0ea5e9; color: #38bdf8; }
+    .ico-indigo { background: rgba(99, 102, 241, 0.2); border-color: #6366f1; color: #818cf8; }
+    .ico-amber { background: rgba(245, 158, 11, 0.2); border-color: #f59e0b; color: #fbbf24; }
+    .ico-purple { background: rgba(168, 85, 247, 0.2); border-color: #a855f7; color: #c084fc; }
+    .ico-slate { background: rgba(100, 116, 139, 0.25); border-color: #64748b; color: #cbd5e1; }
+    .ico-sun { background: rgba(245, 158, 11, 0.18); border-color: #d97706; color: #fbbf24; }
+    .ico-disabled { background: rgba(51, 65, 85, 0.25); border-color: #334155; color: #475569; }
+
+    .items-preview-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 12px;
+    }
+    .items-preview-table th {
+      text-align: left;
+      color: #94a3b8;
+      padding: 8px 10px;
+      border-bottom: 1px solid #293548;
+      font-weight: 600;
+    }
+    .items-preview-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #1e293b;
+      color: #e2e8f0;
+    }
+    .note-pill {
+      display: inline-block;
+      background: rgba(217, 119, 6, 0.22);
+      border: 1px solid #d97706;
+      color: #fbbf24;
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+
+    @media print {
+      .toc { display: none; }
+      body { background: #fff; }
+      .section-card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-inner">
+      <div class="badge-top">完整操作說明與去敏填寫範例手冊（已移除真實個資與內部聯繫方式）</div>
+      <h1>年度固定補助經費管理系統 — 全功能操作指南</h1>
+      <p>本手冊完整涵蓋<strong>「頂部導覽與專案切換」</strong>、<strong>「新增／編輯年度補助專案」</strong>、<strong>「經費看板與 3D 翻轉報表產出」</strong>，以及<strong>「請購單新增／編輯與 11 顆圖形按鈕功能說明」</strong>。</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 快速導覽目錄 -->
+    <nav class="toc" aria-label="章節快速導覽">
+      <a href="#top-header">1️⃣ 系統頂部導覽列與專案操作</a>
+      <a href="#project-modal">2️⃣ 新增年度補助專案填寫範例</a>
+      <a href="#kpi-flip">3️⃣ 經費儀表板與 3D 翻轉報表產出（正面／背面）</a>
+      <a href="#mode-create">4️⃣ 模式一：新增請購單填寫範例</a>
+      <a href="#mode-edit">5️⃣ 模式二：編輯／修改請購單範例</a>
+      <a href="#card-buttons">6️⃣ 單筆請購單與 11 顆圖形按鈕說明</a>
+    </nav>
+
+    <!-- =====================================================================
+         章節 1：頂部導覽列與專案操作 (對應圖 01.png)
+    ====================================================================== -->
+    <section id="top-header" class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">1️⃣ 系統頂部導覽列：身分權限識別與專案切換</h2>
+        <span class="mode-pill pill-top">畫面位置：系統最上方功能列</span>
+      </div>
+
+      <div class="legend-tip">
+        <span>👤 <strong>去敏範例說明：</strong>畫面中的登入帳號與專案名稱皆已替換為去敏教學範例（例如「王小明」），實際使用時系統會自動顯示您的中文姓名與對當前專案的操作權限。</span>
+      </div>
+
+      <!-- 模擬圖 01 -->
+      <div class="mock-ui">
+        <div class="topbar-mock">
+          <div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:4px;">
+              <strong style="font-size:20px; color:#fff;">補助款請購與核銷管理系統</strong>
+              <span class="user-badge-mock">👤 登入帳號：<span class="val-bright">王小明（範例）</span></span>
+              <span class="owner-badge-mock">👑 專案擁有者</span>
+            </div>
+            <div style="font-size:12.5px; color:#94a3b8;">支援學年度 / 會計年度雙制別 · 即時預算追蹤 · Google 文件自動合併列印</div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <span style="font-size:13.5px; color:#cbd5e1; font-weight:600;">補助專案：</span>
+            <div class="proj-select-mock">
+              <span>115 智慧教室設備維護費</span>
+              <span>▾</span>
+            </div>
+            <span class="ico-btn ico-indigo" style="width:34px; height:34px; font-size:16px;" title="新增補助專案">➕<span class="ico-num">A</span></span>
+            <span class="ico-btn ico-slate" style="width:34px; height:34px;" title="編輯目前專案資訊與共編名單">✏️<span class="ico-num">B</span></span>
+            <span class="ico-btn ico-slate" style="width:34px; height:34px;" title="重新整理最新資料">🔄<span class="ico-num">C</span></span>
+            <span class="ico-btn ico-sun" style="width:34px; height:34px;" title="切換深色／淺色外觀主題">☀️<span class="ico-num">D</span></span>
+          </div>
+        </div>
+      </div>
+
+      <table class="guide-table">
+        <thead>
+          <tr>
+            <th style="width:24%;">畫面元素 / 按鈕編號</th>
+            <th style="width:76%;">功能與權限顯示說明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>登入帳號徽章</strong></td>
+            <td>自動辨識您登入的機關 Google 帳號並對應「使用者」名單顯示<strong>中文姓名</strong>（若名單尚未建立則顯示帳號 ID）。</td>
+          </tr>
+          <tr>
+            <td><strong>角色權限徽章</strong></td>
+            <td>
+              依您對目前所選專案的權限動態顯示三種身分：<br>
+              • <strong>👑 專案擁有者（Owner）</strong>：可編輯專案金額、設定共編／觀看名單、結案／重開，以及管理全專案所有請購單。<br>
+              • <strong>✍️ 共編者（Editor）</strong>：可新增請購單，並編修／刪除自己建立的單據（不可修改專案經費或結案）。<br>
+              • <strong>👁️ 可觀看者（Viewer）</strong>：唯讀查閱專案餘額、請購明細與匯出報表。
+            </td>
+          </tr>
+          <tr>
+            <td><strong>補助專案下拉選單</strong></td>
+            <td>切換您有權限存取的補助專案；<strong>開啟中專案會優先排在最上方</strong>，已結案專案會加上 <code>🔒</code> 圖示並排在後方。</td>
+          </tr>
+          <tr>
+            <td><strong>A. ➕ 新增專案</strong></td>
+            <td>開啟「新增年度補助專案」視窗（詳見下方第 2 節），建立新的補助計畫。</td>
+          </tr>
+          <tr>
+            <td><strong>B. ✏️ 編輯專案</strong></td>
+            <td>修改目前專案的補助經費、核定文號、會計科目、共編者與可觀看名單，或發起「專案所有權轉移」（僅<strong>專案擁有者</strong>可操作，專案已結案時呈淺灰禁用）。</td>
+          </tr>
+          <tr>
+            <td><strong>C. 🔄 重新整理</strong></td>
+            <td>即時向 Google 試算表重新同步最新的專案餘額與同仁新增的請購單資料。</td>
+          </tr>
+          <tr>
+            <td><strong>D. ☀️ 切換深／淺色主題</strong></td>
+            <td>一鍵切換深色護眼模式或明亮淺色介面，符合不同辦公環境光線需求。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- =====================================================================
+         章節 2：新增年度補助專案填寫範例 (對應圖 02.png)
+    ====================================================================== -->
+    <section id="project-modal" class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">2️⃣ 新增年度補助專案（建立計畫與設定共編名單範例）</h2>
+        <span class="mode-pill pill-project">觸發方式：點擊頂部「➕ 新增專案」按鈕</span>
+      </div>
+
+      <div class="legend-tip">
+        <span>💡 <strong>閱讀提示：</strong>下圖中 <span class="sample-swatch">亮金黃色粗體字</span> 為去敏填寫範例；灰色底框（專案索引、專案建立者）由系統自動產生與帶入。</span>
+      </div>
+
+      <!-- 模擬圖 02 -->
+      <div class="mock-ui">
+        <div style="font-size:17px; font-weight:800; color:#f8fafc; margin-bottom:14px;">新增年度補助專案</div>
+
+        <div class="mock-grid-2">
+          <div>
+            <div class="field-label">專案索引</div>
+            <div class="mock-input readonly">儲存後自動產生（例：PRJ-115-01）</div>
+          </div>
+          <div>
+            <div class="field-label">專案建立者（擁有者）</div>
+            <div class="mock-input readonly">王小明（自動帶入目前登入者姓名）</div>
+          </div>
+
+          <div>
+            <div class="field-label">年度（民國年）<span class="req-star">*</span></div>
+            <div class="mock-input"><span class="val-bright">115</span></div>
+          </div>
+          <div>
+            <div class="field-label">年度制別 <span class="req-star">*</span></div>
+            <div class="mock-input"><span class="val-bright">學年度（8月~隔年7月）</span><span>▾</span></div>
+          </div>
+
+          <div>
+            <div class="field-label">核定補助經費（元）<span class="req-star">*</span></div>
+            <div class="mock-input"><span class="val-bright">150000</span></div>
+          </div>
+          <div>
+            <div class="field-label">校長（選填，預設帶入最近一筆）</div>
+            <div class="mock-input"><span class="val-bright">陳大文（去敏範例）</span></div>
+          </div>
+
+          <div>
+            <div class="field-label">計畫簡稱 <span class="req-star">*</span></div>
+            <div class="mock-input"><span class="val-bright">智慧教室設備維護費</span></div>
+          </div>
+          <div>
+            <div class="field-label">核定函日期文號（選填）</div>
+            <div class="mock-input"><span class="val-bright">115年8月1日府教學字第1150012345號</span></div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <div class="field-label">會計科目 <span class="req-star">*</span></div>
+          <div class="mock-input"><span class="val-bright">130131 應付代收款-資訊設備維護管理費</span><span>▾</span></div>
+        </div>
+
+        <div class="mock-grid-2" style="margin-top:12px;">
+          <div>
+            <div class="field-label">共編者（可新增／編修本人單據）</div>
+            <div class="mock-input"><span class="val-bright">李小華, user02</span></div>
+            <div class="field-hint">支援輸入中文姓名或帳號模糊搜尋，點擊後自動補上逗號區隔。</div>
+          </div>
+          <div>
+            <div class="field-label">可觀看名單（僅檢視明細與匯出報表）</div>
+            <div class="mock-input"><span class="val-bright">周主計, acc01</span></div>
+            <div class="field-hint">不含網域，僅可查閱明細與產出支出明細／結報表。</div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; margin-top:16px; padding-top:12px; border-top:1px solid #293548;">
+          <span class="btn-mock-cancel">取消</span>
+          <span class="btn-mock-submit">儲存經費</span>
+        </div>
+      </div>
+
+      <table class="guide-table">
+        <thead>
+          <tr>
+            <th style="width:24%;">欄位名稱</th>
+            <th style="width:10%;">屬性</th>
+            <th style="width:30%;">去敏填寫範例</th>
+            <th style="width:36%;">填寫與系統自動處理說明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>專案索引 ／ 建立者</strong></td>
+            <td><span class="opt-badge">自動</span></td>
+            <td>系統自動產生 <code>PRJ-115-01</code></td>
+            <td>灰底不可修改；建立者自動記錄目前登入者為專案擁有者（Owner）。</td>
+          </tr>
+          <tr>
+            <td><strong>年度 ／ 年度制別</strong></td>
+            <td><span class="req-badge">必填</span></td>
+            <td><code>115</code> ／ <code>學年度（8月~隔年7月）</code></td>
+            <td>可選「會計年度（1月~12月）」或「學年度（8月~隔年7月）」，系統將自動換算收支結報表的計畫執行起訖日期。</td>
+          </tr>
+          <tr>
+            <td><strong>核定補助經費（元）</strong></td>
+            <td><span class="req-badge">必填</span></td>
+            <td><code>150000</code></td>
+            <td>請輸入純數字（無需輸入逗號），作為本專案的總預算上限。</td>
+          </tr>
+          <tr>
+            <td><strong>校長</strong></td>
+            <td><span class="opt-badge">選填</span></td>
+            <td><code>陳大文（去敏範例）</code></td>
+            <td>系統會自動帶入最近一筆專案的校長姓名，無需每次重打；會自動印入收支結報表核章欄。</td>
+          </tr>
+          <tr>
+            <td><strong>計畫簡稱</strong></td>
+            <td><span class="req-badge">必填</span></td>
+            <td><code>智慧教室設備維護費</code></td>
+            <td>顯示於頂部專案下拉選單，並作為雲端硬碟歸檔資料夾名稱識別。</td>
+          </tr>
+          <tr>
+            <td><strong>核定函日期文號</strong></td>
+            <td><span class="opt-badge">選填</span></td>
+            <td><code>115年8月1日府教學字第1150012345號</code></td>
+            <td>若建立專案時公文尚未核發可先留空，日後隨時點「編輯專案」補登即可。</td>
+          </tr>
+          <tr>
+            <td><strong>會計科目</strong></td>
+            <td><span class="req-badge">必填</span></td>
+            <td><code>130131 應付代收款-資訊設備維護管理費</code></td>
+            <td>支援<strong>多關鍵字模糊搜尋</strong>（例如輸入 <code>130 資訊</code>），選取後該專案底下所有請購單都會自動綁定此會計科目。</td>
+          </tr>
+          <tr>
+            <td><strong>共編者 ／ 可觀看名單</strong></td>
+            <td><span class="opt-badge">選填</span></td>
+            <td>共編者：<code>李小華, user02</code><br>可觀看：<code>周主計, acc01</code></td>
+            <td>輸入部分中文姓名或英文帳號會彈出候補選單，<strong>點擊確認後自動加上「<code>, </code>」分隔符號</strong>，可連續選取多位同仁。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- =====================================================================
+         章節 3：經費儀表板與 3D 翻轉報表產出 (對應圖 A.png & B.png)
+    ====================================================================== -->
+    <section id="kpi-flip" class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">3️⃣ 經費儀表板與「剩餘可用餘額」3D 翻轉報表功能</h2>
+        <span class="mode-pill pill-kpi">圖 A（正面：即時餘額監控） ⇄ 圖 B（背面：一鍵匯出核銷報表）</span>
+      </div>
+
+      <!-- 模擬圖 A（正面） -->
+      <div style="font-weight:700; color:#1e293b; margin-bottom:8px;">▶ 狀態 A（卡片正面）：四欄即時預算監控看板</div>
+      <div class="mock-ui">
+        <div class="mock-grid-4">
+          <div class="kpi-card">
+            <div class="kpi-title" style="color:#cbd5e1;">核定補助經費</div>
+            <div class="kpi-amount" style="color:#ffffff;">NT$ 54,290</div>
+            <div class="kpi-sub">該年度總預算額度</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-title" style="color:#34d399;">已實支金額</div>
+            <div class="kpi-amount" style="color:#34d399;">NT$ 54,290</div>
+            <div class="kpi-sub">已填寫「詢價結果」之實支加總</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-title" style="color:#fbbf24;">預估圈存金額</div>
+            <div class="kpi-amount" style="color:#fbbf24;">NT$ 0</div>
+            <div class="kpi-sub">尚未詢價（暫以估價扣款）</div>
+          </div>
+
+          <div class="kpi-card warn-zero">
+            <div class="kpi-title" style="color:#fbbf24;">剩餘可用餘額</div>
+            <div class="kpi-amount" style="color:#fde047;">NT$ 0</div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;">
+              <span class="kpi-sub" style="color:#fdba74;">提醒：本年度經費已全數用罄</span>
+              <span class="flip-pill-btn">結報與明細 ↻</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 模擬圖 B（背面） -->
+      <div style="font-weight:700; color:#1e293b; margin-bottom:8px;">▶ 狀態 B（點擊「結報與明細 ↻」翻轉至卡片背面）：一鍵產出 Google 核銷報表</div>
+      <div class="mock-ui">
+        <div class="mock-grid-4">
+          <div class="kpi-card">
+            <div class="kpi-title" style="color:#cbd5e1;">核定補助經費</div>
+            <div class="kpi-amount" style="color:#ffffff;">NT$ 54,290</div>
+            <div class="kpi-sub">該年度總預算額度</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-title" style="color:#34d399;">已實支金額</div>
+            <div class="kpi-amount" style="color:#34d399;">NT$ 54,290</div>
+            <div class="kpi-sub">已填寫「詢價結果」之實支加總</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-title" style="color:#fbbf24;">預估圈存金額</div>
+            <div class="kpi-amount" style="color:#fbbf24;">NT$ 0</div>
+            <div class="kpi-sub">尚未詢價（暫以估價扣款）</div>
+          </div>
+
+          <div class="kpi-card flip-back">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <span style="font-size:13.5px; font-weight:800; color:#f8fafc;">年終結報與明細彙整</span>
+              <span class="flip-pill-btn">返回餘額 ↻</span>
+            </div>
+            <div class="report-btn-blue">產生『支出明細表』</div>
+            <div class="report-btn-white">產生『收支結報表』</div>
+          </div>
+        </div>
+      </div>
+
+      <table class="guide-table">
+        <thead>
+          <tr>
+            <th style="width:26%;">看板區塊 / 操作按鈕</th>
+            <th style="width:74%;">計算公式與使用方式說明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. 核定補助經費</strong></td>
+            <td>顯示本專案核定的總預算金額。</td>
+          </tr>
+          <tr>
+            <td><strong>2. 已實支金額（綠色）</strong></td>
+            <td>統計所有<strong>已填寫「詢價結果（單價）」</strong>的採購品項總和（代表廠商實際報價／核銷金額）。</td>
+          </tr>
+          <tr>
+            <td><strong>3. 預估圈存金額（琥珀色）</strong></td>
+            <td>統計<strong>尚未填寫詢價單價</strong>的請購品項（暫以「估價單價 × 數量」預先保留額度，防止預算超支）。</td>
+          </tr>
+          <tr>
+            <td><strong>4. 剩餘可用餘額（正面）</strong></td>
+            <td>計算公式：<code>核定補助經費 − 已實支金額 − 預估圈存金額</code>。當餘額為 <code>NT$ 0</code> 時卡片自動轉為暖琥珀色提醒已全數用罄；點擊右下角「<strong>結報與明細 ↻</strong>」即可將卡片 3D 翻轉至背面。</td>
+          </tr>
+          <tr>
+            <td><strong>5. 產生『支出明細表』／『收支結報表』（背面）</strong></td>
+            <td>點擊後系統自動複製標準 Google Docs 範本，帶入年度、計畫執行起訖日期、核定文號、校長姓名、實支金額與合計列，並直接開啟新分頁供檢視與列印；點擊「<strong>返回餘額 ↻</strong>」可翻回正面。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- =====================================================================
+         章節 4：模式一（新增請購單）
+    ====================================================================== -->
+    <section id="mode-create" class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">4️⃣ 模式一：新增請購單（初次申請填寫範例）</h2>
+        <span class="mode-pill pill-create">使用時機：準備採購前登記估價與預算</span>
+      </div>
+
+      <div class="legend-tip">
+        <span>💡 <strong>閱讀提示：</strong>下方模擬畫面中，以 <span class="sample-swatch">亮金黃色粗體字</span> 標示者為<strong>使用者實際需要輸入或選擇的去敏範例內容</strong>；灰底欄位為系統自動帶入，無需手動修改。</span>
+      </div>
+
+      <!-- 模擬畫面 1 -->
+      <div class="mock-ui">
+        <div class="mock-panel mock-grid-3">
+          <div>
+            <div class="field-label">所屬專案 ／ 會計科目（自動帶入）</div>
+            <div class="mock-input readonly">115 智慧教室設備維護費 (PRJ-115-01)</div>
+            <div class="mock-input readonly">130131 應付代收款-資訊設備維護管理費</div>
+          </div>
+          <div>
+            <div class="field-label">計劃名稱 ／ 用途摘要 <span class="req-star">*</span></div>
+            <div class="mock-input"><span class="val-bright">充實資訊教室教學周邊設備計畫</span></div>
+            <div class="mock-input"><span class="val-bright">購置資訊教室無線鍵鼠組及簡報器</span></div>
+          </div>
+          <div>
+            <div class="field-label">請購日期 ／ 代墊與否</div>
+            <div class="mock-input">
+              <span class="val-bright">2026/12/15</span>
+              <span style="color:#60a5fa; font-size:12px;">民國 115年12月15日</span>
+            </div>
+            <div class="mock-input">
+              <span class="val-bright">代墊：否</span>
+              <span>▾</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin: 12px 0 8px;">
+          <span style="font-size:13px; color:#94a3b8; font-weight:600;">採購明細清單</span>
+          <span style="background:#d1fae5; color:#065f46; font-weight:700; font-size:12.5px; padding:4px 12px; border-radius:8px;">+ 新增採購品項（1 / 7 筆）</span>
+        </div>
+
+        <div class="mock-panel item-row-grid">
+          <div style="color:#64748b; text-align:center;">⋮⋮</div>
+          <div>
+            <div class="field-label">名稱 <span class="req-star">*</span> ／ 物品規格</div>
+            <div class="mock-input"><span class="val-bright">無線靜音鍵盤滑鼠組</span></div>
+            <div class="mock-input"><span class="val-bright">2.4GHz 無線傳輸／含接收器</span></div>
+          </div>
+          <div>
+            <div class="field-label">數量 ／ 單位</div>
+            <div class="mock-input" style="justify-content:flex-end;"><span class="val-bright">6</span></div>
+            <div class="mock-input"><span class="val-bright">組</span></div>
+          </div>
+          <div>
+            <div class="field-label">估價 ／ 詢價（單價）</div>
+            <div class="price-input-wrap">
+              <span class="tag-est">估</span>
+              <div class="mock-input" style="justify-content:flex-end;"><span class="val-bright">950</span></div>
+            </div>
+            <div class="price-input-wrap">
+              <span class="tag-inq">詢</span>
+              <div class="mock-input" style="justify-content:flex-end;"><span style="color:#64748b;">尚未詢價可先留空</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="field-label">請購單備註（印出）／ 內部註解（僅自己看）</div>
+            <div class="mock-input"><span class="val-bright">含稅及運費</span></div>
+            <div class="mock-input"><span class="val-bright">參考大明文具報價（色系：深灰）</span></div>
+          </div>
+          <div style="text-align:right;">
+            <div style="color:#818cf8; font-weight:800; font-size:16px; margin-bottom:10px;">NT$ 5,700</div>
+            <span class="ico-btn ico-disabled" title="上傳品項圖片">🖼️</span>
+            <span class="ico-btn ico-red" style="width:auto; padding:0 8px; font-size:12px;">刪除</span>
+          </div>
+        </div>
+
+        <div class="mock-footer">
+          <div>
+            估價總計：<span class="val-bright" style="color:#fb923c;">NT$ 5,700</span>　
+            詢價總計：<span class="val-bright-green">NT$ 0</span>　
+            計入預算合計：<span class="val-bright-cyan">NT$ 5,700</span>
+          </div>
+          <div class="btn-mock-submit">送出新增請購單</div>
+        </div>
+      </div>
+
+      <!-- 欄位填寫說明表 -->
+      <table class="guide-table">
+        <thead>
+          <tr>
+            <th style="width:22%;">欄位名稱</th>
+            <th style="width:10%;">屬性</th>
+            <th style="width:30%;">去敏填寫範例</th>
+            <th style="width:38%;">填寫規則與系統邏輯說明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>所屬專案 ／ 會計科目</strong></td>
+            <td><span class="opt-badge">唯讀</span></td>
+            <td><code>115 智慧教室設備維護費</code><br><code>130131 應付代收款-資訊設備維護管理費</code></td>
+            <td>由系統依目前開啟的專案自動帶入，<strong>灰底鎖定不可手動修改</strong>，確保所有請購單科目與核定計畫一致。</td>
+          </tr>
+          <tr>
+            <td><strong>計劃名稱</strong></td>
+            <td><span class="opt-badge">選填</span></td>
+            <td><code>充實資訊教室教學周邊設備計畫</code></td>
+            <td>若專案底下有細分子計畫可填寫於此；無子計畫時可留空。</td>
+          </tr>
+          <tr>
+            <td><strong>用途摘要</strong></td>
+            <td><span class="req-badge">必填</span></td>
+            <td><code>購置資訊教室無線鍵鼠組及簡報器</code></td>
+            <td>請購單主標題，會顯示於請購單列表與核銷報表用途欄，建議簡明扼要說明採購目的。</td>
+          </tr>
+          <tr>
+            <td><strong>請購日期 ／ 代墊與否</strong></td>
+            <td><span class="req-badge">必填</span></td>
+            <td><code>2026/12/15</code> ／ <code>代墊：否</code></td>
+            <td>系統自動換算民國日期顯示於右側；若為同仁先行墊付請改選「<strong>代墊：是</strong>」。</td>
+          </tr>
+          <tr>
+            <td><strong>名稱 ／ 物品規格</strong></td>
+            <td><span class="req-badge">名稱必填</span></td>
+            <td><code>無線靜音鍵盤滑鼠組</code><br><code>2.4GHz 無線傳輸／含接收器</code></td>
+            <td>每張請購單最多可新增 <strong>7 筆</strong>採購品項；品項左側 <code>⋮⋮</code> 可上下拖拉調整順序。</td>
+          </tr>
+          <tr>
+            <td><strong>估價 ／ 詢價（單價）</strong></td>
+            <td><span class="opt-badge">數字</span></td>
+            <td>估價 <code>950</code> ／ 詢價 <code>(初次可留空)</code></td>
+            <td><strong>預算計算規則：</strong>只要「詢價單價」有填寫數字，系統優先以「詢價 × 數量」計入預算；尚未詢價時則自動以「估價 × 數量」計算。</td>
+          </tr>
+          <tr>
+            <td><strong>請購單備註 ／ 內部註解</strong></td>
+            <td><span class="opt-badge">選填</span></td>
+            <td>備註：<code>含稅及運費</code><br>註解：<code>參考大明文具報價（去敏範例）</code></td>
+            <td><strong>重要區別：</strong>「請購單備註」會<strong>印出於正式核銷報表</strong>；「內部註解」<strong>僅供承辦人自己在系統內查看，不會印出</strong>。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- =====================================================================
+         章節 5：模式二（編輯／修改請購單）
+    ====================================================================== -->
+    <section id="mode-edit" class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">5️⃣ 模式二：編輯／修改請購單（修正內容與補填詢價單價）</h2>
+        <span class="mode-pill pill-edit">使用時機：廠商報價確認後或需修正品項時</span>
+      </div>
+
+      <div class="legend-tip">
+        <span>🔄 <strong>操作重點：</strong>當廠商實際報價（詢價單價）與當初估價不同，或需要修改品項數量、規格、備註時，在請購單卡片點擊「<strong>編輯（鉛筆圖示）</strong>」即可進入此模式進行修正，系統會自動重算預算差額。</span>
+      </div>
+
+      <!-- 模擬畫面 2 -->
+      <div class="mock-ui">
+        <div style="margin-bottom:14px;">
+          <div style="font-size:17px; font-weight:800; color:#f8fafc;">補填 ／ 修改詢價單價與備註 — <span style="color:#818cf8;">PRJ-115-01-004</span></div>
+          <div style="font-size:12.5px; color:#94a3b8;">填寫「詢價結果（單價）」（支援負數折扣與 0 元贈品）後，系統將自動以「詢價結果 × 數量」重算預算。</div>
+        </div>
+
+        <div class="mock-panel mock-grid-3">
+          <div>
+            <div class="field-label">所屬專案 ／ 會計科目（自動帶入）</div>
+            <div class="mock-input readonly" style="min-height:76px; align-items:flex-start;">
+              115 智慧教室設備維護費 ／<br>130131 應付代收款-資訊設備維護管理費
+            </div>
+          </div>
+          <div>
+            <div class="field-label">計劃名稱 ／ 用途摘要 <span class="req-star">*</span></div>
+            <div class="mock-input"><span class="val-bright">校園無線網路設備汰換更新</span></div>
+            <div class="mock-input"><span class="val-bright">無線基地台專用電源供應器汰換</span></div>
+          </div>
+          <div>
+            <div class="field-label">請購日期 <span class="req-star">*</span> ／ 代墊與否</div>
+            <div class="mock-input">
+              <span class="val-bright">2026/12/15</span>
+              <span style="color:#60a5fa; font-size:12px;">民國 115年12月15日</span>
+            </div>
+            <div class="mock-input">
+              <span class="val-bright">代墊：否</span>
+              <span>▾</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mock-panel item-row-grid">
+          <div style="color:#64748b; text-align:center;">⋮⋮</div>
+          <div>
+            <div class="field-label">名稱 <span class="req-star">*</span> ／ 物品規格</div>
+            <div class="mock-input"><span class="val-bright">無線基地台專用供電器</span></div>
+            <div class="mock-input"><span class="val-bright">PoE++ Adapter (60W) 1G 規格</span></div>
+          </div>
+          <div>
+            <div class="field-label">數量 ／ 單位</div>
+            <div class="mock-input" style="justify-content:flex-end;"><span class="val-bright">6</span></div>
+            <div class="mock-input"><span class="val-bright">個</span></div>
+          </div>
+          <div>
+            <div class="field-label">估價 ／ 詢價（單價）</div>
+            <div class="price-input-wrap">
+              <span class="tag-est">估</span>
+              <div class="mock-input" style="justify-content:flex-end;"><span class="val-bright">1099</span></div>
+            </div>
+            <div class="price-input-wrap">
+              <span class="tag-inq">詢</span>
+              <div class="mock-input" style="justify-content:flex-end; border-color:#10b981;"><span class="val-bright-green">1141</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="field-label">請購單備註（印出）／ 內部註解（僅自己看）</div>
+            <div class="mock-input"><span style="color:#64748b;">請購單備註（會印出於正式報表）</span></div>
+            <div class="mock-input"><span class="val-bright">永信網路器材行（業務：陳先生）</span></div>
+          </div>
+          <div style="text-align:right;">
+            <div style="color:#818cf8; font-weight:800; font-size:16px; margin-bottom:10px;">NT$ 6,846</div>
+            <span class="ico-btn ico-green" title="已上傳品項圖片">🖼️</span>
+            <span class="ico-btn ico-red" style="width:auto; padding:0 8px; font-size:12px;">刪除</span>
+          </div>
+        </div>
+
+        <div class="mock-footer">
+          <div>
+            估價總計：<span class="val-bright" style="color:#fb923c;">NT$ 6,594</span>　
+            詢價總計：<span class="val-bright-green">NT$ 6,846</span>　
+            計入預算：<span class="val-bright-cyan">NT$ 6,846</span>
+          </div>
+          <div>
+            <span class="btn-mock-cancel">取消</span>
+            <span class="btn-mock-submit">儲存更新</span>
+          </div>
+        </div>
+      </div>
+
+      <table class="guide-table">
+        <thead>
+          <tr>
+            <th style="width:26%;">修正情境</th>
+            <th style="width:74%;">操作方式與注意事項</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>補填廠商實際詢價單價</strong></td>
+            <td>保留原本的「估價單價」作為紀錄，在綠色 <span class="tag-inq">詢</span> 欄位輸入廠商實際報價（例如範例中的 <code style="color:#059669; font-weight:700;">1141</code>），下方「計入預算」會立即從原本估價總計 <code>NT$ 6,594</code> 自動更新為詢價總計 <code>NT$ 6,846</code>。</td>
+          </tr>
+          <tr>
+            <td><strong>輸入負數折扣或 0 元贈品</strong></td>
+            <td>若廠商提供整單折讓，可新增一筆品項並於詢價單價輸入<strong>負數</strong>（如 <code>-200</code>）；若為免費贈品則輸入 <code>0</code>。</td>
+          </tr>
+          <tr>
+            <td><strong>去敏範例說明</strong></td>
+            <td>原本範例中的廠商個人聯絡資訊已去敏改寫為「<code>永信網路器材行（業務：陳先生）</code>」，避免在教學文件中揭露真實通訊帳號。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- =====================================================================
+         章節 6：單筆請購單顯示畫面與 11 顆圖形按鈕功能說明
+    ====================================================================== -->
+    <section id="card-buttons" class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">6️⃣ 單筆請購單顯示畫面與各個圖形按鈕作用說明</h2>
+        <span class="mode-pill pill-view">視覺規則：有配色＝可點擊處理 ／ 淺灰＝無資料或無權限</span>
+      </div>
+
+      <!-- 模擬畫面 3（完整重現 11 顆編號圖形按鈕） -->
+      <div class="mock-ui">
+        <div class="req-card-header">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+            <span class="req-id-chip">PRJ-115-01-003</span>
+            <span style="color:#94a3b8; font-size:13.5px;">115年12月15日</span>
+            <strong style="font-size:16px; color:#f8fafc;">更新資訊教室滑鼠鍵盤組</strong>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="background:#1e293b; border:1px solid #334155; padding:3px 10px; border-radius:6px; font-size:12.5px; color:#cbd5e1;">建立：王小明（範例）</span>
+            <span class="status-chip">已核銷實支</span>
+            <strong style="font-size:18px; color:#f8fafc;">NT$ 31,680</strong>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+          <div style="font-size:13px; color:#94a3b8;">
+            單據建立者：<strong style="color:#e2e8f0;">王小明</strong>　
+            計劃名稱：<strong style="color:#e2e8f0;">電腦相關設備汰換更新</strong>　
+            代墊：<strong style="color:#e2e8f0;">否</strong>　
+            估價總計：<strong style="color:#e2e8f0;">NT$ 28,704</strong>
+          </div>
+
+          <!-- 三組共 11 顆圖形按鈕工具列 -->
+          <div class="toolbar-box">
+            <!-- 第 1 組：掃描存檔 -->
+            <span class="grp-label">掃描存檔</span>
+            <span class="ico-btn ico-blue" title="上傳掃描存檔 PDF">📤<span class="ico-num">1</span></span>
+            <span class="ico-btn ico-disabled" title="尚未上傳掃描存檔（淺灰不可按）">👁️<span class="ico-num">2</span></span>
+            <span class="ico-btn ico-disabled" title="無檔案可刪除（淺灰不可按）">🗑️<span class="ico-num">3</span></span>
+
+            <span style="color:#475569;">|</span>
+
+            <!-- 第 2 組：估價單 -->
+            <span class="grp-label">估價單</span>
+            <span class="ico-btn ico-green" title="替換估價單（已有檔案）">🔄<span class="ico-num">4</span></span>
+            <span class="ico-btn ico-green" title="檢視／下載估價單">👁️<span class="ico-num">5</span></span>
+            <span class="ico-btn ico-red" title="刪除估價單">🗑️<span class="ico-num">6</span></span>
+
+            <span style="color:#475569;">|</span>
+
+            <!-- 第 3 組：請購單 -->
+            <span class="grp-label">請購單</span>
+            <span class="ico-btn ico-sky" title="列印此請購單">🖨️<span class="ico-num">7</span></span>
+            <span class="ico-btn ico-indigo" title="複製此請購單">📋<span class="ico-num">8</span></span>
+            <span class="ico-btn ico-amber" title="編輯此請購單">✏️<span class="ico-num">9</span></span>
+            <span class="ico-btn ico-purple" title="封存／解除封存請購單">🔒<span class="ico-num">10</span></span>
+            <span class="ico-btn ico-red" title="刪除此請購單">🗑️<span class="ico-num">11</span></span>
+          </div>
+        </div>
+
+        <!-- 品項明細預覽 -->
+        <table class="items-preview-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>品名（綠色圖片圖示＝已附圖）</th>
+              <th>規格</th>
+              <th>數量</th>
+              <th>估價(單價)</th>
+              <th>詢價(單價)</th>
+              <th>小計</th>
+              <th>內部註解</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td>人體工學垂直滑鼠 <span class="ico-btn ico-green" style="width:22px; height:22px; font-size:11px; vertical-align:middle;" title="點擊預覽品項圖片">🖼️</span></td>
+              <td>有線／無線雙模款</td>
+              <td>3 個</td>
+              <td style="color:#fb923c;">NT$ 1,890</td>
+              <td style="color:#34d399;">NT$ 2,490</td>
+              <td style="color:#818cf8; font-weight:700;">NT$ 7,470</td>
+              <td><span class="note-pill">深灰款、石墨黑</span></td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td>無線靜音鍵盤滑鼠組 <span class="ico-btn ico-green" style="width:22px; height:22px; font-size:11px; vertical-align:middle;" title="點擊預覽品項圖片">🖼️</span></td>
+              <td>標準 104 鍵靜音版</td>
+              <td>3 組</td>
+              <td style="color:#fb923c;">NT$ 1,890</td>
+              <td style="color:#34d399;">NT$ 2,100</td>
+              <td style="color:#818cf8; font-weight:700;">NT$ 6,300</td>
+              <td><span class="note-pill">藍灰款、米白款</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 11 顆圖形按鈕完整對照表 -->
+      <table class="guide-table">
+        <thead>
+          <tr>
+            <th style="width:14%;">所屬群組</th>
+            <th style="width:8%;">編號</th>
+            <th style="width:18%;">圖形按鈕</th>
+            <th style="width:32%;">功能作用說明</th>
+            <th style="width:28%;">亮起配色 vs. 淺灰禁用條件</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- 第一組：掃描存檔 -->
+          <tr>
+            <td rowspan="3"><strong>掃描存檔</strong><br><span style="font-size:12px; color:#64748b;">(限上傳 PDF，供正本送縣府後校內列印留存)</span></td>
+            <td><strong>1</strong></td>
+            <td>📤 上傳 ／ 🔄 替換</td>
+            <td><strong>上傳或替換核銷存檔 PDF</strong>：將送交縣府核銷的整份正本掃描成 PDF 歸檔（限 15MB 以內）。</td>
+            <td>專案未結案且具備編輯權限時亮藍色；唯讀或已結案呈淺灰不可按。</td>
+          </tr>
+          <tr>
+            <td><strong>2</strong></td>
+            <td>👁️ 檢視／列印</td>
+            <td><strong>開啟與列印存檔 PDF</strong>：於新分頁開啟雲端硬碟 PDF 檢視器，可直接下載或列印供校內備查、重新核銷。</td>
+            <td><strong>已上傳檔案時亮起</strong>（全員及已結案專案皆可檢視）；尚未上傳時呈淺灰。</td>
+          </tr>
+          <tr>
+            <td><strong>3</strong></td>
+            <td>🗑️ 刪除</td>
+            <td><strong>移除存檔 PDF</strong>：刪除目前掛載的存檔 PDF 檔案（移至雲端硬碟垃圾桶）。</td>
+            <td><strong>已上傳檔案 且 具備編輯權限</strong>時亮紅色；無檔案或唯讀時呈淺灰。</td>
+          </tr>
+
+          <!-- 第二組：估價單 -->
+          <tr>
+            <td rowspan="3"><strong>估價單</strong><br><span style="font-size:12px; color:#64748b;">(支援 PDF、JPG、PNG、WEBP 廠商報價單)</span></td>
+            <td><strong>4</strong></td>
+            <td>📤 上傳 ／ 🔄 替換</td>
+            <td><strong>上傳或替換廠商估價單</strong>：支援上傳廠商提供的 PDF 報價單或拍照圖檔（無檔顯示上傳圖示，有檔顯示替換圖示）。</td>
+            <td>專案未結案且具備編輯權限時亮翠綠色；唯讀或已結案呈淺灰不可按。</td>
+          </tr>
+          <tr>
+            <td><strong>5</strong></td>
+            <td>👁️ 檢視／下載</td>
+            <td><strong>開啟檢視廠商估價單</strong>：在新分頁開啟已上傳的估價單 PDF 或圖片，方便核對單價與規格。</td>
+            <td><strong>已上傳檔案時亮翠綠色</strong>（全員及已結案專案皆可檢視）；無檔呈淺灰。</td>
+          </tr>
+          <tr>
+            <td><strong>6</strong></td>
+            <td>🗑️ 刪除</td>
+            <td><strong>移除廠商估價單</strong>：刪除已上傳的估價單檔案並清空連結。</td>
+            <td><strong>已上傳檔案 且 具備編輯權限</strong>時亮紅色；無檔案或唯讀時呈淺灰。</td>
+          </tr>
+
+          <!-- 第三組：請購單 -->
+          <tr>
+            <td rowspan="5"><strong>請購單</strong><br><span style="font-size:12px; color:#64748b;">(整張請購單單據操作)</span></td>
+            <td><strong>7</strong></td>
+            <td>🖨️ 列印</td>
+            <td><strong>列印單筆請購單</strong>：開啟該筆請購單的列印版面，供紙本簽核使用。</td>
+            <td><strong>始終亮天藍色</strong>（所有角色及已結案狀態皆可列印）。</td>
+          </tr>
+          <tr>
+            <td><strong>8</strong></td>
+            <td>📋 複製</td>
+            <td><strong>複製請購單（含跨專案複製）</strong>：將本單據與所有品項明細一鍵複製到目前專案或其他開啟中的專案（目標專案之會計科目會自動同步更新）。</td>
+            <td>專案未結案且為建立者或共編者時亮靛紫色；唯讀或已結案呈淺灰。</td>
+          </tr>
+          <tr>
+            <td><strong>9</strong></td>
+            <td>✏️ 編輯</td>
+            <td><strong>編輯請購單與補填詢價</strong>：開啟編輯視窗修改用途摘要、品項數量、補填實際詢價單價或備註（即「模式二」）。</td>
+            <td>專案未結案，且為專案建立者或該單據建立者時亮琥珀色；否則呈淺灰。</td>
+          </tr>
+          <tr>
+            <td><strong>10</strong></td>
+            <td>🔒 封存／解除</td>
+            <td><strong>封存或解除封存單據</strong>：標記單據處理狀態（已核銷實支／封存鎖定），避免誤動已請購完成之項目。</td>
+            <td>專案未結案，且為專案建立者或該單據建立者時亮紫色；否則呈淺灰。</td>
+          </tr>
+          <tr>
+            <td><strong>11</strong></td>
+            <td>🗑️ 刪除</td>
+            <td><strong>刪除整張請購單</strong>：永久移除該筆請購單及其底下所有採購品項明細（刪除前會跳出確認視窗）。</td>
+            <td>專案未結案，且為專案建立者或該單據建立者時亮紅色；否則呈淺灰。</td>
+          </tr>
+
+          <!-- 品項列圖片圖示 -->
+          <tr>
+            <td><strong>明細品項列</strong></td>
+            <td>—</td>
+            <td>🖼️ 品項附圖</td>
+            <td><strong>檢視單一採購品項參考圖</strong>：位於品項名稱右側，綠色代表該品項已上傳商品外觀或規格參考圖，點擊即可放大預覽。</td>
+            <td>有上傳品項圖時亮綠色；無附圖時不顯示。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+</body>
+</html>
